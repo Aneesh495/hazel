@@ -40,6 +40,8 @@
                       (.closeEntry out))))]
           (with-open [in (java.io.ByteArrayInputStream. (.getBytes manifest-text java.nio.charset.StandardCharsets/UTF_8))]
             (entry! "META-INF/MANIFEST.MF" in))
+          (doseq [name ["LICENSE" "THIRD_PARTY.md"]]
+            (with-open [in (io/input-stream name)] (entry! name in)))
           (doseq [directory ["target/classes" "src" "resources"] [name file] (files-under directory)]
             (with-open [in (io/input-stream file)] (entry! name in)))
           (doseq [path runtime]
