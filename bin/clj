@@ -29,5 +29,4 @@ fetch() {
 fetch clojure 1.12.6 21b578db389a8e74b286ce79c4a7f86ec641e26d88b12f18d69030916b0e18ca
 fetch spec.alpha 0.5.238 94cd99b6ea639641f37af4860a643b6ed399ee5a8be5d717cff0b663c8d75077
 fetch core.specs.alpha 0.4.74 eb73ac08cf49ba840c88ba67beef11336ca554333d9408808d78946e0feb9ddb
-cd "$root"
 exec java -Dfile.encoding=UTF-8 -cp "$cache/*:$root/src:$root/resources:$root/test:$root/dev" clojure.main "$@"
