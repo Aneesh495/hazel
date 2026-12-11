@@ -54,7 +54,9 @@
 (defn line-chart [title series]
   (let [points (mapcat :points series)
         xmax (reduce max 1e-9 (map first points)) ymax (reduce max 1e-9 (map second points))
-        x #(+ 45 (* 450 (/ % xmax))) y #(- 220 (* 190 (/ % ymax)))]
+        ;; Convert only at the SVG boundary; EDN times may be exact ratios.
+        x #(double (+ 45 (* 450 (/ % xmax))))
+        y #(double (- 220 (* 190 (/ % ymax))))]
     (svg title
          (str "<path class=\"axis\" fill=\"none\" d=\"M45 20V220H505\"/>"
               (label 6 25 (format-number ymax)) (label 25 222 "0")

@@ -38,3 +38,22 @@
         (let [r (cli/invoke ["run" (str study) "--out" (str (io/file dir "out"))])]
           (is (= 0 (:exit r)))
           (is (= 0 (:exit (cli/invoke ["verify" (get-in r [:data :bundle])])))))))))
+
+(deftest first-passage-report-emits-svg-numbers
+  (temp/with-directory
+    (fn [dir]
+      (let [study (io/file dir "study.edn")
+            output (io/file dir "result")]
+        (spit study (pr-str {:model f/birth-source
+                            :experiment {:kind :first-passage :times [0 1 7]
+                                         :target {:species :x :op :>= :value 2}}}))
+        (is (= 0 (:exit (cli/invoke ["run" (str study) "--out" (str output)]))))
+        (let [html (slurp (io/file output "index.html"))
+              coordinates (map second (re-seq #"<polyline[^>]* points=\"([^\"]+)\"" html))]
+          (is (= 2 (count coordinates)))
+          (doseq [curve coordinates]
+            (let [pairs (mapv #(str/split % #",") (str/split curve #" "))]
+              (is (= 3 (count pairs)))
+              (is (every? #(and (= 2 (count %))
+                                (every? (fn [coordinate] (some? (parse-double coordinate))) %))
+                          pairs)))))))))
