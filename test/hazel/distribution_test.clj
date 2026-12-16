@@ -21,3 +21,14 @@
     (is (n/close? 1/3 (d/expectation q r second)))
     (is (= 0 (d/quantile (d/marginal q r 1) 0.5)))
     (is (n/close? 2/9 (:variance (d/conditional-moments q r second))))))
+
+(deftest discrete-quantiles-use-positive-support
+  (let [marginal (sorted-map -4 0.0 3 0.25 5 0.75 8 0.0)]
+    (is (= 3 (d/quantile marginal 0.0)))
+    (is (= 3 (d/quantile marginal 0.25)))
+    (is (= 5 (d/quantile marginal 1.0)))
+    (is (= 5 (d/quantile (sorted-map 3 0.999999999 5 0.0000000001 8 0.0) 1.0)))))
+
+(deftest discrete-quantiles-reject-invalid-weights
+  (is (thrown? clojure.lang.ExceptionInfo (d/quantile (sorted-map 0 -0.25 1 1.25) 0.5)))
+  (is (thrown? clojure.lang.ExceptionInfo (d/quantile (sorted-map 0 ##NaN 1 1.0) 0.5))))
