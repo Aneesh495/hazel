@@ -50,13 +50,18 @@
       {:mean mean :variance variance :condition :never-left-projection :retained retained})))
 
 (defn quantile
-  "Quantile of a normalized sorted discrete marginal. Refuses hidden missing mass."
+  "Quantile of the positive support of a normalized sorted discrete marginal."
   [marginal probability]
   (let [probability (n/clamp-probability probability)
-        mass (n/sum (vals marginal))]
+        entries (mapv (fn [[x p]] [x (n/nonnegative! :probability p)]) marginal)
+        mass (n/sum (map second entries))]
     (when (> (abs (- mass 1)) 1e-8) (n/fail "Quantile requires normalized marginal" {:mass mass}))
-    (loop [entries (seq marginal) cumulative 0.0]
-      (when-not entries (n/fail "Empty or inconsistent marginal" {}))
-      (let [[x p] (first entries) cumulative (+ cumulative p)]
-        (if (or (>= cumulative probability) (nil? (next entries))) x
-            (recur (next entries) cumulative))))))
+    (let [support (filterv (comp pos? second) entries)]
+      (if (= probability 1.0)
+        (first (peek support))
+        (loop [entries (seq support) cumulative 0.0]
+          (let [[[x p] & more] entries
+                cumulative (+ cumulative p)]
+            (if (or (>= cumulative probability) (empty? more))
+              x
+              (recur more cumulative))))))))
