@@ -28,3 +28,11 @@
   (is (n/close? 1.0 (n/sum (:probabilities (n/log-normalize [-1000 -1001])))))
   (is (= ##-Inf (n/log-sum-exp [##-Inf ##-Inf])))
   (is (thrown? clojure.lang.ExceptionInfo (n/log-normalize [##-Inf]))))
+
+(deftest normalize-does-not-overflow-the-reciprocal-of-tiny-mass
+  (let [unit Double/MIN_VALUE
+        total (* 4.0 unit)]
+    (is (= {:probabilities [0.25 0.0 0.75] :normalizer total}
+           (n/normalize [unit 0.0 (* 3.0 unit)])))
+    (is (= {:probabilities [1.0] :normalizer unit}
+           (n/normalize [unit])))))

@@ -83,7 +83,8 @@
         z (sum weights)]
     (when-not (and (finite? z) (pos? z))
       (fail "Cannot normalize zero or nonfinite mass" {:mass z}))
-    {:probabilities (scale (/ 1.0 z) weights) :normalizer z}))
+    ;; The reciprocal of a subnormal mass can overflow even though every ratio is finite.
+    {:probabilities (mapv #(/ (double %) (double z)) weights) :normalizer z}))
 
 (defn log-sum-exp [xs]
   (when (empty? xs) (fail "log-sum-exp needs at least one value" {}))
