@@ -5,7 +5,8 @@
             [clojure.string]
             [clojure.java.io :as io]
             [hazel.math.numeric :as n])
-  (:import [java.nio.charset StandardCharsets]
+  (:import [java.nio ByteBuffer]
+           [java.nio.charset StandardCharsets CharacterCodingException]
            [java.security MessageDigest]))
 
 (def default-byte-limit (* 4 1024 1024))
@@ -40,7 +41,11 @@
    (with-open [stream (io/input-stream path)]
      (let [bytes (.readNBytes stream (int (inc limit)))]
        (when (> (alength bytes) limit) (n/fail "EDN exceeds byte limit" {:limit limit}))
-       (read-string (String. bytes StandardCharsets/UTF_8) limit)))))
+       (let [text (try
+                    (str (.decode (.newDecoder StandardCharsets/UTF_8) (ByteBuffer/wrap bytes)))
+                    (catch CharacterCodingException _
+                      (n/fail "EDN input is not valid UTF-8" {})))]
+         (read-string text limit))))))
 
 (defn canonical
   "Deterministic textual data representation. Order-independent maps and sets."
