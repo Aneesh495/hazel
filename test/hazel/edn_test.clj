@@ -15,3 +15,16 @@
   (is (= {:x [1 2] :set #{:a :b}} (e/read-string (e/canonical {:set #{:b :a} :x [1 2]}))))
   (is (thrown? clojure.lang.ExceptionInfo (e/canonical (fn [] 1))))
   (is (thrown? clojure.lang.ExceptionInfo (e/canonical ##NaN))))
+
+(deftest file-reader-requires-valid-utf8
+  (let [path (java.nio.file.Files/createTempFile "hazel-edn-" ".edn"
+                                               (make-array java.nio.file.attribute.FileAttribute 0))]
+    (try
+      ;; A broken UTF-8 sequence inside a quoted string must not silently
+      ;; become the replacement character and change the content hash.
+      (with-open [stream (java.io.FileOutputStream. (.toFile path))]
+        (.write stream (byte-array [(byte 34) (unchecked-byte 0xc3) (byte 34)])))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"UTF-8" (e/read-file (.toFile path))))
+      (spit (.toFile path) "{:name \"café\"}" :encoding "UTF-8")
+      (is (= {:name "café"} (e/read-file (.toFile path))))
+      (finally (java.nio.file.Files/deleteIfExists path)))))
