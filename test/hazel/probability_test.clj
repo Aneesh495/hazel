@@ -73,5 +73,5 @@
     (is (< (abs (- expected (p/normal-log-pdf m (- m) m))) 1e-12))
     (is (< (abs (- expected (p/normal-log-pdf (- m) m m))) 1e-12))
     (is (= ##-Inf (p/normal-log-pdf m (- m) 1.0)))
-    (is (n/close? (- (* -0.5 (Math/log (* 2.0 Math/PI))))
+    (is (n/close? (* -0.5 (Math/log (* 2.0 Math/PI)))
                   (p/normal-log-pdf 2.0 2.0 1.0)))))
