@@ -95,3 +95,16 @@
   (is (= -1/12 (:covariance (p/fixed-cardinality-subset-moments 4 2 3 3 2))))
   (is (thrown? clojure.lang.ExceptionInfo (p/fixed-cardinality-subset-moments 4 2 3 3 1)))
   (is (thrown? clojure.lang.ExceptionInfo (p/fixed-cardinality-subset-moments 0 0 0 0 0))))
+
+(deftest wilson-interval-large-finite-z-retains-bounded-endpoints
+  (doseq [n [1 10 100] k (range (inc n)) z [1e155 1e200 Double/MAX_VALUE]]
+    (is (= [0.0 1.0] (p/wilson-interval k n z))))
+  ;; Independent ordinary-scale direct formula; compare both branches.
+  (doseq [n [1 5 10 100] k (range (inc n)) z [0.01 0.5 1.96 3.0 10.0]]
+    (let [phat (/ k (double n)) z2 (* z z) d (+ 1 (/ z2 n))
+          center (/ (+ phat (/ z2 (* 2 n))) d)
+          radius (/ (* z (Math/sqrt (+ (/ (* phat (- 1 phat)) n)
+                                      (/ z2 (* 4 n n))))) d)
+          [lo hi] (p/wilson-interval k n z)]
+      (is (< (abs (- lo (max 0.0 (- center radius)))) 1e-14))
+      (is (< (abs (- hi (min 1.0 (+ center radius)))) 1e-14)))))

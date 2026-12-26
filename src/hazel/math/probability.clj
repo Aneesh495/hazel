@@ -116,10 +116,17 @@
    (n/positive! :z z)
    (when (or (zero? trials) (> successes trials))
      (n/fail "Invalid binomial observations" {:successes successes :trials trials}))
-   (let [p (/ successes (double trials)) z2 (* z z) d (+ 1 (/ z2 trials))
-         center (/ (+ p (/ z2 (* 2 trials))) d)
-         radius (/ (* z (Math/sqrt (+ (/ (* p (- 1 p)) trials)
-                                     (/ z2 (* 4 trials trials))))) d)]
+   (let [p (/ successes (double trials))
+         w (/ z (Math/sqrt (double trials)))
+         ;; Normalize by z/sqrt(n), and by its reciprocal when large.
+         ;; This avoids both an overflowing z^2 and infinity/infinity.
+         [center radius] (if (<= w 1.0)
+                           (let [w2 (* w w) d (+ 1.0 w2)]
+                             [(/ (+ p (* 0.5 w2)) d)
+                              (/ (* w (Math/sqrt (+ (* p (- 1.0 p)) (* 0.25 w2)))) d)])
+                           (let [v (/ 1.0 w) v2 (* v v) d (+ 1.0 v2)]
+                             [(/ (+ 0.5 (* p v2)) d)
+                              (/ (Math/sqrt (+ 0.25 (* p (- 1.0 p) v2))) d)]))]
      [(max 0.0 (- center radius)) (min 1.0 (+ center radius))])))
 
 (defn permutation-inversion-tail
