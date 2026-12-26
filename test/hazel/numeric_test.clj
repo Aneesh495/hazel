@@ -78,3 +78,15 @@
          (n/centered-pair-moments [7.0] [-3.0])))
   (doseq [[x y] [[[] []] [[1] []] [[##NaN] [1]] [[##Inf] [3]]]]
     (is (thrown? clojure.lang.ExceptionInfo (n/centered-pair-moments x y)))))
+
+(deftest log-normalization-preserves-mass-at-large-common-offsets
+  (doseq [offset [0.0 1e300 -1e300]]
+    (let [result (n/log-normalize [offset ##-Inf offset offset])]
+      (is (= [(/ 1.0 3.0) 0.0 (/ 1.0 3.0) (/ 1.0 3.0)] (:probabilities result)))
+      (is (n/close? 1.0 (n/sum (:probabilities result))))
+      (is (= (n/log-sum-exp [offset ##-Inf offset offset]) (:log-normalizer result)))))
+  (let [original (:probabilities (n/log-normalize [0.0 -2.0 -4.0]))
+        shifted (:probabilities (n/log-normalize [1000.0 998.0 996.0]))]
+    (is (= original shifted)))
+  (doseq [input [[] [##-Inf ##-Inf] [##NaN] [##Inf]]]
+    (is (thrown? clojure.lang.ExceptionInfo (n/log-normalize input)))))

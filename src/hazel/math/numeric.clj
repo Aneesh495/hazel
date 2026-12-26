@@ -89,18 +89,27 @@
     ;; The reciprocal of a subnormal mass can overflow even though every ratio is finite.
     {:probabilities (mapv #(/ (double %) (double z)) weights) :normalizer z}))
 
-(defn log-sum-exp [xs]
+(defn- shifted-log-mass [xs]
   (when (empty? xs) (fail "log-sum-exp needs at least one value" {}))
   (when (some #(or (Double/isNaN (double %)) (= ##Inf %)) xs)
     (fail "Invalid log weight" {}))
-  (let [m (apply max xs)]
-    (if (= m ##-Inf) ##-Inf
-        (+ m (Math/log (sum (map #(Math/exp (- (double %) m)) xs)))))))
+  (let [m (double (apply max xs))]
+    (if (= m ##-Inf)
+      {:maximum m :weights [] :mass 0.0}
+      (let [weights (mapv #(Math/exp (- (double %) m)) xs)]
+        {:maximum m :weights weights :mass (sum weights)}))))
+
+(defn log-sum-exp [xs]
+  (let [{:keys [maximum mass]} (shifted-log-mass xs)]
+    (if (= maximum ##-Inf) ##-Inf (+ maximum (Math/log mass)))))
 
 (defn log-normalize [log-weights]
-  (let [z (log-sum-exp log-weights)]
-    (when (= z ##-Inf) (fail "Every log weight is negative infinity" {}))
-    {:probabilities (mapv #(Math/exp (- % z)) log-weights) :log-normalizer z}))
+  (let [{:keys [maximum weights mass]} (shifted-log-mass log-weights)]
+    (when (= maximum ##-Inf) (fail "Every log weight is negative infinity" {}))
+    ;; The absolute log normalizer can lose its small log-mass increment at
+    ;; large offsets. Normalize the shifted weights before adding it back.
+    {:probabilities (mapv #(/ (double %) mass) weights)
+     :log-normalizer (+ maximum (Math/log mass))}))
 
 (defn close?
   ([x y] (close? x y 1.0e-10 1.0e-8))
