@@ -133,3 +133,24 @@
                                            (probability/choose degree i))))))
                         (range (inc degree)))]
     {:bernstein bernstein :bounds [(apply min bernstein) (apply max bernstein)]}))
+
+
+(defn bounded-integer-root-multiset
+  "Recover an exact sorted integer-root multiset from descending monic
+  coefficients by repeated synthetic division on a bounded alphabet.
+  Return nil if the polynomial cannot be fully factored on that alphabet.
+  A full coefficient vector is required; a moment prefix alone is not a witness."
+  [coefficients radius]
+  (when-not (and (vector? coefficients) (<= 1 (count coefficients) 17)
+                 (every? integer? coefficients) (= 1 (first coefficients))
+                 (integer? radius) (<= 0 radius 16))
+    (n/fail "Expected bounded integer monic polynomial and root alphabet" {}))
+  (loop [remaining coefficients x (- radius) roots []]
+    (cond
+      (= [1] remaining) roots
+      (> x radius) nil
+      :else
+      (let [division (vec (reductions (fn [acc c] (+' c (*' x acc))) remaining))]
+        (if (zero? (peek division))
+          (recur (pop division) x (conj roots x))
+          (recur remaining (inc x) roots))))))
