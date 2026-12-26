@@ -72,3 +72,31 @@
     (is (nil? (p/bounded-integer-root-multiset [1 -10] 9)))
     (is (nil? (p/bounded-integer-root-multiset [1 -1 -110] 9)))
     (is (thrown? clojure.lang.ExceptionInfo (p/bounded-integer-root-multiset [2 0] 9)))))
+
+(deftest toeplitz-order-two-finite-exact-witness
+  (letfn [(vectors [n]
+            (if (zero? n) [[]]
+                (for [tail (vectors (dec n)) a (range 1 5)] (conj tail a))))
+          (adjacent-log-concave? [xs]
+            (every? (fn [[a b c]] (>= (*' b b) (*' a c)))
+                    (partition 3 1 xs)))]
+    (let [samples (mapcat vectors (range 1 6))
+          checked (mapv (fn [xs] [xs (p/toeplitz-shape-witness xs)]) samples)]
+      (is (= 1364 (count checked)))
+      (is (= 198 (count (filter (comp nil? second) checked))))
+      (doseq [[xs witness] checked]
+        (is (= (adjacent-log-concave? xs) (nil? witness)))
+        (when witness
+          (let [[[a b] [c d]] (:entries witness)
+                [i j] (:rows witness) [k l] (:columns witness)]
+            (is (= [[(xs (- k i)) (xs (- l i))]
+                    [(xs (- k j)) (xs (- l j))]] (:entries witness)))
+            (is (= (-' (*' a d) (*' b c)) (:determinant witness)))
+            (is (neg? (:determinant witness)))))))
+    (is (= {:rows [0 1] :columns [1 2] :entries [[2 6] [1 2]]
+            :determinant -2}
+           (p/toeplitz-shape-witness [1 2 6 5 6])))
+    (is (nil? (p/toeplitz-shape-witness [1/3 2/3 1/3])))
+    (is (nil? (p/toeplitz-shape-witness [Long/MAX_VALUE Long/MAX_VALUE Long/MAX_VALUE])))
+    (doseq [bad [[] [1 0 1] [1 -1] [1.0] (vec (repeat 65 1))]]
+      (is (thrown? clojure.lang.ExceptionInfo (p/toeplitz-shape-witness bad))))))
