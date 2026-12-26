@@ -133,3 +133,40 @@
 (defn quadratic [x a] (n/dot x (matvec a x)))
 
 (defn outer [a b] (mapv (fn [x] (mapv #(*' x %) b)) a))
+
+
+(defn integer-field-rank-profile
+  "Abstract small integer matrix diagnostic: exact rational rank, independent
+  finite-field pivot columns and rank deficits at primes 2, 3 and 5.
+  Modular ranks are lower bounds, not a proof of equal rational rank."
+  [a]
+  (matrix! a)
+  (let [[rows cols] (shape a)]
+    (when (or (> rows 8) (> cols 8)
+              (not-every? integer? (mapcat clojure.core/identity a)))
+      (n/fail "Expected bounded integral matrix" {}))
+    (letfn [(modular-pivots [prime]
+              (loop [m (mapv #(mapv (fn [x] (mod x prime)) %) a)
+                     row 0 col 0 pivots []]
+                (if (or (= row rows) (= col cols))
+                  pivots
+                  (if-let [pivot (first (filter #(not (zero? (get-in m [% col]))) (range row rows)))]
+                    (let [m (assoc m row (m pivot) pivot (m row))
+                          value (get-in m [row col])
+                          reciprocal (first (filter #(= 1 (mod (* value %) prime)) (range 1 prime)))
+                          normalized (mapv #(mod (* % reciprocal) prime) (m row))
+                          m (assoc m row normalized)
+                          m (reduce (fn [m i]
+                                      (let [factor (get-in m [i col])]
+                                        (assoc m i (mapv #(mod (- %1 (* factor %2)) prime)
+                                                         (m i) normalized))))
+                                    m (range (inc row) rows))]
+                      (recur m (inc row) (inc col) (conj pivots col)))
+                    (recur m row (inc col) pivots)))))]
+      (let [exact (rank a)
+            fields (into (sorted-map)
+                         (for [p [2 3 5] :let [pivots (modular-pivots p)]]
+                           [p {:rank (count pivots) :pivot-columns pivots
+                               :deficit (- exact (count pivots))}]))]
+        {:rational-rank exact :fields fields
+         :max-modular-lower-bound (apply max (map (comp :rank val) fields))}))))

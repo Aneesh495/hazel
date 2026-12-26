@@ -42,3 +42,26 @@
               expected-v (mapv #(* (nth values j) %) v)]
           (is (every? #(< (abs %) 1e-13)
                       (map - (l/matvec a v) expected-v))))))))
+
+
+(deftest integer-field-rank-diagnostic-agrees-with-direct-determinants
+  (doseq [a (range -2 3) b (range -2 3) c (range -2 3) d (range -2 3)]
+    (let [m [[a b] [c d]]
+          determinant (- (* a d) (* b c))
+          expected (if (not (zero? determinant)) 2
+                       (if (some #(not (zero? %)) [a b c d]) 1 0))
+          result (l/integer-field-rank-profile m)]
+      (is (= expected (:rational-rank result)))
+      (doseq [p [2 3 5]]
+        (let [direct (if (not (zero? (mod determinant p))) 2
+                         (if (some #(not (zero? (mod % p))) [a b c d]) 1 0))
+              field (get-in result [:fields p])]
+          (is (= direct (:rank field) (count (:pivot-columns field))))
+          (is (= (- expected direct) (:deficit field)))))))
+  (let [m [[-1 -1 -1] [-1 0 1] [-1 1 0]]
+        r (l/integer-field-rank-profile m)]
+    (is (= 3 (:rational-rank r)))
+    (is (= 2 (get-in r [:fields 3 :rank])))
+    (is (= 3 (:max-modular-lower-bound r)))
+    (is (= (:fields r) (:fields (l/integer-field-rank-profile (vec (reverse m)))))))
+  (is (thrown? clojure.lang.ExceptionInfo (l/integer-field-rank-profile [[1/2]]))))
