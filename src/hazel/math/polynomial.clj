@@ -93,10 +93,23 @@
   (when (or (zero? dimensions) (> maximum-order 12)
             (> (probability/choose (+ dimensions maximum-order) maximum-order) 10000))
     (n/fail "Moment basis exceeds supported dimension or size" {}))
-  (letfn [(of-degree [n total]
-            (if (= n 1) [[total]]
-                (for [x (range (inc total)) rest (of-degree (dec n) (- total x))] (into [x] rest))))]
-    (vec (mapcat #(of-degree dimensions %) (range (inc maximum-order))))))
+  ;; Enumerate lexicographic weak compositions without recursion over the
+  ;; number of variables. The suffix mass identifies the next incrementable
+  ;; coordinate; the remaining mass moves to the final coordinate.
+  (letfn [(successor [current]
+            (loop [i (- dimensions 2) suffix (peek current)]
+              (cond
+                (neg? i) nil
+                (pos? suffix)
+                (assoc (into (subvec current 0 i) (repeat (- dimensions i) 0))
+                       i (inc (current i)) (dec dimensions) (dec suffix))
+                :else (recur (dec i) (+ suffix (current i))))))
+          (of-degree [total]
+            (loop [current (assoc (vec (repeat dimensions 0)) (dec dimensions) total)
+                   result []]
+              (if (nil? current) result
+                  (recur (successor current) (conj result current)))))]
+    (vec (mapcat of-degree (range (inc maximum-order))))))
 
 
 (defn unit-range
