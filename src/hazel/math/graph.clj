@@ -82,3 +82,67 @@
                              :when (not (contains? (get reduced u) v))]
                          [u v]))]
       {:reduced reduced :omitted omitted})))
+
+(defn poset-width-profile
+  "Exact finite DAG reachability poset width. Depth layers are only a lower
+   bound. Returns an incomparable antichain and an equally sized partition
+   into chains as independent mathematical witnesses; not a scheduling claim."
+  [graph]
+  (let [vs (vec (sort-by pr-str (vertices graph)))
+        order (finishing-order graph)
+        pos (zipmap order (range))]
+    (when (> (count vs) 128)
+      (throw (ex-info "Finite poset profile supports at most 128 vertices" {})))
+    (when (some (fn [[u neighbors]] (some #(>= (pos %) (pos u)) neighbors)) graph)
+      (throw (ex-info "Poset profile requires a DAG" {})))
+    (let [closure (into {} (map (fn [u] [u (disj (reachable graph u) u)]) vs))
+          right (atom {})
+          ;; Augment over strict comparability, not just original graph edges.
+          augment (fn augment [u seen]
+                    (some (fn [v]
+                            (when-not (contains? @seen v)
+                              (swap! seen conj v)
+                              (when (or (not (contains? @right v))
+                                        (augment (get @right v) seen))
+                                (swap! right assoc v u)
+                                true)))
+                          (sort-by pr-str (closure u))))]
+      (doseq [u vs] (augment u (atom #{})))
+      (let [successor (set/map-invert @right)
+            roots (remove #(contains? @right %) vs)
+            chains (mapv (fn [u]
+                           (loop [v u chain []]
+                             (let [chain (conj chain v)]
+                               (if (contains? successor v)
+                                 (recur (successor v) chain)
+                                 chain)))) roots)
+            ;; Alternating reachability from unmatched left copies produces
+            ;; a minimum vertex cover; the vertices outside both copies
+            ;; of that cover are a maximum antichain of the original poset.
+            starts (mapv #(vector :left %) (remove #(contains? successor %) vs))
+            reached (loop [pending starts seen #{}]
+                      (if (empty? pending) seen
+                        (let [[side u :as node] (peek pending) pending (pop pending)]
+                          (if (seen node) (recur pending seen)
+                            (let [next (if (= side :left)
+                                         (for [v (closure u)
+                                               :when (or (not (contains? successor u)) (not= v (successor u)))]
+                                           [:right v])
+                                         (if (contains? @right u) [[:left (@right u)]] []))]
+                              (recur (into pending next) (conj seen node)))))))
+            anti (filterv #(and (reached [:left %]) (not (reached [:right %]))) vs)
+            depth (reduce (fn [d u]
+                            (assoc d u (reduce max 0 (for [v vs :when (contains? (closure v) u)]
+                                                     (inc (get d v 0))))))
+                          {} (reverse order))
+            lower (reduce max 0 (vals (frequencies (vals depth))))
+            width (- (count vs) (count @right))]
+        (when-not (and (= width (count anti) (count chains))
+                       (= (count vs) (count (mapcat identity chains)))
+                       (= (set vs) (set (mapcat identity chains)))
+                       (every? (fn [chain] (every? (fn [[a b]] (contains? (closure a) b))
+                                                   (partition 2 1 chain))) chains)
+                       (not-any? (fn [[a b]] ((closure a) b))
+                                 (for [a anti b anti :when (not= a b)] [a b])))
+          (throw (ex-info "Finite poset witnesses disagree" {})))
+        {:width width :depth-layer-lower-bound lower :antichain anti :chains chains}))))
