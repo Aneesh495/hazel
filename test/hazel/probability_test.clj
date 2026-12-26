@@ -108,3 +108,16 @@
           [lo hi] (p/wilson-interval k n z)]
       (is (< (abs (- lo (max 0.0 (- center radius)))) 1e-14))
       (is (< (abs (- hi (min 1.0 (+ center radius)))) 1e-14)))))
+
+(deftest log-gamma-subnormal-arguments-use-recurrence
+  ;; For z below 2^-52, the omitted log-gamma(1+z) correction is
+  ;; smaller than binary64 precision at the magnitude of -log(z).
+  (doseq [z [Double/MIN_VALUE (* 2.0 Double/MIN_VALUE)
+             (* 3.0 Double/MIN_VALUE) Double/MIN_NORMAL 1e-300 1e-50]]
+    (is (< (abs (+ (p/log-gamma z) (Math/log z))) 1e-12)))
+  ;; Known gamma(1/4) and gamma(3/4) values, independent of recurrence.
+  (is (< (abs (- (p/log-gamma 0.25) 1.2880225246980774)) 1e-13))
+  (is (< (abs (- (p/log-gamma 0.75) 0.2032809514312954)) 1e-13))
+  (doseq [z [0.001 0.01 0.1 0.25 0.49]]
+    (is (< (abs (- (+ (p/log-gamma z) (Math/log z))
+                  (p/log-gamma (+ z 1.0)))) 1e-13))))
