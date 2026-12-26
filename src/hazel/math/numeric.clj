@@ -142,8 +142,16 @@
   ([x y] (close? x y 1.0e-10 1.0e-8))
   ([x y atol rtol]
    (and (finite? x) (finite? y)
-        (<= (abs (- (double x) (double y)))
-            (+ atol (* rtol (max (abs (double x)) (abs (double y)))))))))
+        (let [x (double x) y (double y)
+              scale (max (abs x) (abs y))
+              delta (abs (- x y))
+              bound (+ atol (* rtol scale))]
+          ;; Avoid infinity <= infinity when both the separation and the
+          ;; tolerance exceed the binary64 range. Work in dimensionless units.
+          (if (and (not (finite? delta)) (not (finite? bound))
+                   (finite? atol) (finite? rtol) (pos? scale))
+            (<= (abs (- (/ x scale) (/ y scale))) (+ (/ atol scale) rtol))
+            (<= delta bound))))))
 
 (defn clamp-probability [x]
   (when-not (and (finite? x) (<= -1.0e-10 x (+ 1.0 1.0e-10)))
