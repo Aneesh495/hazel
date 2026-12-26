@@ -57,7 +57,10 @@
   (sum (map * xs ys)))
 
 (defn l1 [xs] (sum (map abs xs)))
-(defn l2 [xs] (Math/sqrt (dot xs xs)))
+(defn l2
+  "Euclidean norm without unrepresentable coordinate squares."
+  [xs]
+  (reduce (fn [norm x] (Math/hypot (double norm) (double x))) 0.0 xs))
 (defn distance [xs ys] (same-size! xs ys) (l1 (map - xs ys)))
 
 (defn scale [a xs] (mapv #(* (double a) (double %)) xs))
