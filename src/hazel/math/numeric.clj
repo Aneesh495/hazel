@@ -197,3 +197,29 @@
      :variance-x (moment cx cx)
      :variance-y (moment cy cy)
      :covariance (moment cx cy)}))
+
+
+(defn bounded-median-witness-range
+  "All feasible doubled medians for multisets of n observations in [-3,3]
+   with fixed integer first and second power sums. Returns extrema and
+   attaining sorted witnesses, or nil when no compatible sample exists.
+   This is a finite mathematical study, not a statistical inference rule."
+  [n total squared]
+  (when-not (and (integer? n) (<= 1 n 7) (integer? total) (integer? squared)
+                 (<= (* -3 n) total (* 3 n)) (<= 0 squared (* 9 n)))
+    (fail "Invalid bounded moment parameters" {}))
+  (letfn [(samples [left lo remaining q]
+            (if (zero? left)
+              (if (and (zero? remaining) (zero? q)) [[]] [])
+              (mapcat (fn [x]
+                        (map #(into [x] %) (samples (dec left) x
+                                                    (- remaining x) (- q (* x x)))))
+                      (range lo 4))))
+          (median2 [a] (+ (nth a (quot (dec n) 2)) (nth a (quot n 2))))]
+    (let [matches (vec (samples n -3 total squared))]
+      (when (seq matches)
+        (let [ordered (sort-by median2 matches)
+              lo (first ordered) hi (last ordered)]
+          {:count (count matches)
+           :minimum-median2 (median2 lo) :maximum-median2 (median2 hi)
+           :minimum-witness lo :maximum-witness hi})))))
