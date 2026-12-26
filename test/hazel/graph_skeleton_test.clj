@@ -59,3 +59,27 @@
   (is (= {:width 0 :depth-layer-lower-bound 0 :antichain [] :chains []}
          (g/poset-width-profile {})))
   (is (thrown? clojure.lang.ExceptionInfo (g/poset-width-profile {0 #{1} 1 #{0}}))))
+
+
+(deftest finite-coloring-witnesses-and-exhaustive-oracle
+  (let [vs (range 4)
+        edges (vec (for [u vs v vs :when (< u v)] [u v]))]
+    (doseq [mask (range 64)]
+      (let [graph (reduce (fn [g [i [u v]]]
+                            (if (bit-test mask i) (-> g (update u conj v) (update v conj u)) g))
+                          (zipmap vs (repeat #{})) (map-indexed vector edges))
+            assignments (for [a vs b vs c vs d vs] [a b c d])
+            valid? (fn [a] (every? (fn [[u v]] (or (not (contains? (graph u) v))
+                                                    (not= (a u) (a v)))) edges))
+            oracle (reduce min 4 (map #(count (set %)) (filter valid? assignments)))
+            r (g/finite-color-profile graph)]
+        (is (= oracle (:chromatic r)))
+        (is (every? valid? [(:optimal r) (:label-witness r) (:degree-witness r)]))
+        (is (<= oracle (:label-greedy r)))
+        (is (<= oracle (:degree-greedy r))))))
+  (let [graph {0 #{3 5} 1 #{2 4} 2 #{1 5} 3 #{0 4} 4 #{1 3 5} 5 #{0 2 4}}
+        r (g/finite-color-profile graph)]
+    (is (= 2 (:chromatic r)))
+    (is (= 4 (:label-greedy r))))
+  (is (thrown? clojure.lang.ExceptionInfo (g/finite-color-profile {0 #{0}})))
+  (is (thrown? clojure.lang.ExceptionInfo (g/finite-color-profile {0 #{1} 1 #{}}))))

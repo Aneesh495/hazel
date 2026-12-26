@@ -146,3 +146,37 @@
                                  (for [a anti b anti :when (not= a b)] [a b])))
           (throw (ex-info "Finite poset witnesses disagree" {})))
         {:width width :depth-layer-lower-bound lower :antichain anti :chains chains}))))
+
+
+(defn finite-color-profile
+  "Exact finite simple undirected graph coloring (at most six integer vertices).
+   Returns a canonical optimum and two greedy witnesses; no application to
+   the reaction/state graph or its runtime behavior."
+  [graph]
+  (let [vs (vec (sort (vertices graph)))
+        n (count vs)]
+    (when (or (> n 6) (not-every? integer? vs)
+              (some (fn [u] (or (contains? (get graph u #{}) u)
+                                (some #(not (contains? (get graph % #{}) u))
+                                      (get graph u #{})))) vs))
+      (throw (ex-info "Expected finite simple undirected graph" {})))
+    (letfn [(valid-color? [assigned u color]
+              (not-any? #(= color (get assigned %)) (get graph u #{})))
+            (exact [remaining assigned used k]
+              (if (empty? remaining) assigned
+                  (let [u (first remaining)]
+                    (some (fn [c]
+                            (when (valid-color? assigned u c)
+                              (exact (rest remaining) (assoc assigned u c)
+                                     (max used (inc c)) k)))
+                          (range (min k (inc used)))))))
+            (greedy [degree?]
+              (let [ordered (if degree? (sort-by (fn [u] [(- (count (get graph u #{}))) u]) vs) vs)]
+                (reduce (fn [a u] (assoc a u (first (filter #(valid-color? a u %) (range n)))))
+                        {} ordered)))
+            (color-count [a] (count (set (vals a))))]
+      (let [optimum (some #(exact vs {} 0 %) (range (inc n)))
+            label (greedy false) degree (greedy true)]
+        {:chromatic (color-count optimum) :optimal optimum
+         :label-greedy (color-count label) :label-witness label
+         :degree-greedy (color-count degree) :degree-witness degree}))))
