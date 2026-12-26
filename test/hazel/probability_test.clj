@@ -65,3 +65,13 @@
   (is (thrown? clojure.lang.ExceptionInfo (p/permutation-inversion-tail 65 1)))
   (is (thrown? clojure.lang.ExceptionInfo (p/permutation-inversion-tail 8 1.5)))
   (is (thrown? clojure.lang.ExceptionInfo (p/permutation-inversion-moments -1))))
+
+(deftest normal-log-pdf-retains-finite-standardization
+  (let [m Double/MAX_VALUE
+        expected (- (* -0.5 (+ 4.0 (Math/log (* 2.0 Math/PI)))) (Math/log m))]
+    (is (Double/isFinite (p/normal-log-pdf m (- m) m)))
+    (is (< (abs (- expected (p/normal-log-pdf m (- m) m))) 1e-12))
+    (is (< (abs (- expected (p/normal-log-pdf (- m) m m))) 1e-12))
+    (is (= ##-Inf (p/normal-log-pdf m (- m) 1.0)))
+    (is (n/close? (* -0.5 (Math/log (* 2.0 Math/PI)))
+                  (p/normal-log-pdf 2.0 2.0 1.0)))))

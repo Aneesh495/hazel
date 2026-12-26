@@ -54,7 +54,11 @@
 
 (defn normal-log-pdf [x mean sigma]
   (n/finite! :observation x) (n/finite! :mean mean)
-  (let [sigma (n/positive! :sigma sigma) z (/ (- x mean) sigma)]
+  (let [sigma (n/positive! :sigma sigma)
+        delta (- (double x) (double mean))
+        ;; Opposite-sign finite observations can overflow before scaling.
+        z (if (Double/isFinite delta) (/ delta sigma)
+              (- (/ (double x) sigma) (/ (double mean) sigma)))]
     (- (* -0.5 (+ (* z z) (Math/log (* 2.0 Math/PI)))) (Math/log sigma))))
 
 (defn poisson-window
