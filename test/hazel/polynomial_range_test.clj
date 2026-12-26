@@ -56,3 +56,19 @@
         (is (= expected (p/basis dimensions order))))))
   ;; A constant ring may have many formal variables but exactly one term.
   (is (= [(vec (repeat 10000 0))] (p/basis 10000 0))))
+
+
+(deftest bounded-root-witness-reconstructs-integer-multisets
+  (letfn [(samples [n lo]
+            (if (zero? n) [[]] (for [x (range lo 6) xs (samples (dec n) x)] (into [x] xs))))
+          (product-coefficients [roots]
+            (reduce (fn [cs x] (mapv +' (conj cs 0) (into [0] (map #(*' (- x) %) cs)))) [1] roots))]
+    (doseq [n (range 2 5) roots (samples n -5)]
+      (is (= roots (p/bounded-integer-root-multiset (product-coefficients roots) 5))))
+    (doseq [roots [[-9 -5 -1 7 8] [-8 -7 1 5 9] [0 0 0] [-3 -3 2 2]]]
+      (is (= roots (p/bounded-integer-root-multiset (product-coefficients roots) 9))))
+    (is (= [] (p/bounded-integer-root-multiset [1] 0)))
+    (is (nil? (p/bounded-integer-root-multiset [1 0 1] 9)))
+    (is (nil? (p/bounded-integer-root-multiset [1 -10] 9)))
+    (is (nil? (p/bounded-integer-root-multiset [1 -1 -110] 9)))
+    (is (thrown? clojure.lang.ExceptionInfo (p/bounded-integer-root-multiset [2 0] 9)))))
