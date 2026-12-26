@@ -75,3 +75,23 @@
     (is (= ##-Inf (p/normal-log-pdf m (- m) 1.0)))
     (is (n/close? (* -0.5 (Math/log (* 2.0 Math/PI)))
                   (p/normal-log-pdf 2.0 2.0 1.0)))))
+
+(deftest exact-fixed-cardinality-moments
+  ;; Independent enumeration of every labelled assignment (not iid draws).
+  (doseq [n (range 1 6) k (range (inc n))
+          a (range (bit-shift-left 1 n)) b (range (bit-shift-left 1 n))]
+    (let [count-bits #(Long/bitCount (long %))
+          assignments (filter #(= k (count-bits %)) (range (bit-shift-left 1 n)))
+          pairs (mapv (fn [row] [(count-bits (bit-and row a))
+                                 (count-bits (bit-and row b))]) assignments)
+          d (count pairs) ma (/ (reduce + (map first pairs)) d)
+          mb (/ (reduce + (map second pairs)) d)
+          cov (/ (reduce + (map (fn [[x y]] (* (- x ma) (- y mb))) pairs)) d)
+          va (/ (reduce + (map (fn [[x _]] (* (- x ma) (- x ma))) pairs)) d)
+          vb (/ (reduce + (map (fn [[_ y]] (* (- y mb) (- y mb))) pairs)) d)]
+      (is (= {:mean-a ma :mean-b mb :variance-a va :variance-b vb :covariance cov}
+             (p/fixed-cardinality-subset-moments n k (count-bits a) (count-bits b)
+                                                 (count-bits (bit-and a b)))))))
+  (is (= -1/12 (:covariance (p/fixed-cardinality-subset-moments 4 2 3 3 2))))
+  (is (thrown? clojure.lang.ExceptionInfo (p/fixed-cardinality-subset-moments 4 2 3 3 1)))
+  (is (thrown? clojure.lang.ExceptionInfo (p/fixed-cardinality-subset-moments 0 0 0 0 0))))
