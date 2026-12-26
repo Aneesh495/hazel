@@ -36,3 +36,14 @@
            (n/normalize [unit 0.0 (* 3.0 unit)])))
     (is (= {:probabilities [1.0] :normalizer unit}
            (n/normalize [unit])))))
+
+(deftest linspace-preserves-finite-extreme-endpoints
+  (let [m Double/MAX_VALUE
+        forward (n/linspace (- m) m 5)
+        backward (n/linspace m (- m) 5)]
+    (is (= [(- m) (- (/ m 2.0)) 0.0 (/ m 2.0) m] forward))
+    (is (= (vec (reverse forward)) backward))
+    (is (every? n/finite? forward))
+    (is (= [m m] (n/linspace m m 2)))
+    (is (every? true? (map n/close? [-3.0 -1.0 1.0 3.0] (n/linspace -3.0 3.0 4))))
+    (is (= [1.0 2.0 3.0] (n/linspace 1.0 3.0 3)))))
