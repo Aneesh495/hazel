@@ -8,7 +8,10 @@
 
 (defn clean [polynomial]
   (when (> (count polynomial) term-limit) (n/fail "Polynomial term budget exceeded" {}))
-  (into {} (remove (comp zero? val)) polynomial))
+  (let [terms (into {} (remove (comp zero? val)) polynomial)]
+    (when (> (count (set (map count (keys terms)))) 1)
+      (n/fail "Polynomial terms must belong to a single variable ring" {}))
+    terms))
 
 (defn constant [dimensions value]
   (if (zero? value) {} {(vec (repeat dimensions 0)) value}))

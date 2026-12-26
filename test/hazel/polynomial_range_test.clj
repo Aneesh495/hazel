@@ -32,3 +32,13 @@
     (is (thrown? clojure.lang.ExceptionInfo
                  (p/multiply (p/monomial [m]) (p/monomial [1]))))
     (is (= {[m 1] 1N} (p/multiply (p/monomial [m 0]) (p/monomial [0 1]))))))
+
+(deftest addition-preserves-single-variable-ring
+  (let [a (p/monomial [2 0]) b (p/monomial [1 1]) c (p/monomial [1])]
+    (is (= {[2 0] 1N [1 1] 1N} (p/add a b)))
+    (is (= a (p/add a {})))
+    (is (= c (p/add {} c)))
+    (is (thrown? clojure.lang.ExceptionInfo (p/add a c)))
+    (is (thrown? clojure.lang.ExceptionInfo (p/clean {[2 0] 1N [1] 2N})))
+    (is (= {[2 0] 1N} (p/clean {[2 0] 1N [1] 0N})))
+    (is (= {} (p/add a (p/scale -1 a))))))
