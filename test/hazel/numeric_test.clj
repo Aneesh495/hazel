@@ -120,3 +120,26 @@
     (is (= 0.0 (n/dot [a a] [a a])))
     (is (= (* 2.0 unit) (n/dot (repeat 10 a) (repeat 10 a))))
     (is (= unit (n/dot [0.0 a a a a] [a a a a a])))))
+
+
+(deftest bounded-median-range-matches-labeled-oracle
+  ;; Enumerate labeled draws independently then collapse permutations.
+  (let [all (set (for [a (range -3 4) b (range -3 4)
+                       c (range -3 4) d (range -3 4)]
+                   (vec (sort [a b c d]))))
+        keyfn (fn [v] [(reduce + v) (reduce + (map #(* % %) v))])
+        groups (group-by keyfn all)]
+    (doseq [[[s q] vs] groups]
+      (let [v (n/bounded-median-witness-range 4 s q)
+            mids (map #(+ (nth % 1) (nth % 2)) vs)]
+        (is (= (count vs) (:count v)))
+        (is (= (apply min mids) (:minimum-median2 v)))
+        (is (= (apply max mids) (:maximum-median2 v)))
+        (is (contains? (set vs) (:minimum-witness v)))
+        (is (contains? (set vs) (:maximum-witness v))))))
+  (let [r (n/bounded-median-witness-range 4 -6 18)]
+    (is (= 2 (:count r)))
+    (is (= -4 (:minimum-median2 r)))
+    (is (= -3 (:maximum-median2 r))))
+  (is (nil? (n/bounded-median-witness-range 4 0 1)))
+  (is (thrown? clojure.lang.ExceptionInfo (n/bounded-median-witness-range 8 0 1))))
