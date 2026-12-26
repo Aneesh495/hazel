@@ -117,3 +117,38 @@
          radius (/ (* z (Math/sqrt (+ (/ (* p (- 1 p)) trials)
                                      (/ z2 (* 4 trials trials))))) d)]
      [(max 0.0 (- center radius)) (min 1.0 (+ center radius))])))
+
+(defn permutation-inversion-tail
+  "Exact upper tail for inversions of a uniform permutation of distinct labels.
+   A bounded integer DP uses the independent insertion ranks, not independent
+   pairs. This is a finite combinatorial law, not an empirical prediction."
+  [size threshold]
+  (when-not (and (integer? size) (<= 0 size 64) (integer? threshold))
+    (throw (ex-info "Expected permutation size 0..64 and integer threshold"
+                    {:size size :threshold threshold})))
+  (let [maximum (quot (* size (dec size)) 2)]
+    (cond
+      (<= threshold 0) 1N
+      (> threshold maximum) 0N
+      :else
+      ;; Reversal gives the same histogram reflected about maximum / 2.
+      (let [limit (- maximum threshold)
+            counts (reduce
+                    (fn [previous width]
+                      (let [end (min limit (+ (dec (count previous)) (dec width)))]
+                        (loop [k 0 window 0N output []]
+                          (if (> k end) output
+                              (let [next-window (-' (+' window (get previous k 0N))
+                                                    (get previous (- k width) 0N))]
+                                (recur (inc k) next-window (conj output next-window)))))))
+                    [1N] (range 1 (inc size)))]
+        (/ (reduce +' counts) (reduce *' 1N (range 1 (inc size))))))))
+
+(defn permutation-inversion-moments
+  "Exact mean and variance of inversions under a uniform permutation.
+   Each insertion contributes an independent uniform integer 0..i-1."
+  [size]
+  (when-not (and (integer? size) (not (neg? size)))
+    (throw (ex-info "Expected nonnegative integer size" {:size size})))
+  {:mean (/ (*' size (dec size)) 4)
+   :variance (/ (*' size (dec size) (+' (*' 2 size) 5)) 72)})

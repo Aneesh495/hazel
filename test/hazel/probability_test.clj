@@ -38,3 +38,30 @@
   (let [[lo hi] (p/wilson-interval 50 100)]
     (is (< lo 0.5 hi)))
   (is (thrown? clojure.lang.ExceptionInfo (p/wilson-interval 0 0))))
+
+(defn- permutations-of [xs]
+  (if (empty? xs) [[]]
+      (for [x xs tail (permutations-of (remove #{x} xs))]
+        (cons x tail))))
+
+(defn- direct-inversions [xs]
+  (count (for [i (range (count xs)) j (range (inc i) (count xs))
+               :when (> (nth xs i) (nth xs j))] true)))
+
+(deftest exact-permutation-law
+  (doseq [size (range 7)]
+    (let [values (mapv direct-inversions (permutations-of (range size)))
+          num (count values)
+          mean (/ (reduce + values) num)
+          variance (/ (reduce + (map #(* (- % mean) (- % mean)) values)) num)]
+      (is (= {:mean mean :variance variance} (p/permutation-inversion-moments size)))
+      (doseq [k (range -1 (+ 2 (quot (* size (dec size)) 2)))]
+        (is (= (/ (count (filter #(>= % k) values)) num)
+               (p/permutation-inversion-tail size k))))))
+  (is (= 19/2688 (p/permutation-inversion-tail 8 24)))
+  (is (= {:mean 14 :variance 49/3} (p/permutation-inversion-moments 8)))
+  (is (= (/ 1N (reduce *' 1N (range 1 65)))
+         (p/permutation-inversion-tail 64 2016)))
+  (is (thrown? clojure.lang.ExceptionInfo (p/permutation-inversion-tail 65 1)))
+  (is (thrown? clojure.lang.ExceptionInfo (p/permutation-inversion-tail 8 1.5)))
+  (is (thrown? clojure.lang.ExceptionInfo (p/permutation-inversion-moments -1))))
