@@ -16,3 +16,12 @@
       (is (<= (apply min prefixes) lo hi (apply max prefixes)))
       (doseq [i (range 9)]
         (is (<= lo (p/evaluate poly [(/ i 8)]) hi))))))
+
+
+(deftest total-degree-exceeds-machine-range-with-valid-coordinate-exponents
+  (let [m Long/MAX_VALUE
+        result (p/multiply (p/monomial [m 0]) (p/monomial [0 2]))]
+    (is (= {[m 2] 1N} result))
+    (is (= (+' m 2) (p/degree result)))
+    (is (= (+' m 1) (p/degree (p/derivative result 0))))
+    (is (= (+' m m) (p/degree (p/monomial [m m]))))))
