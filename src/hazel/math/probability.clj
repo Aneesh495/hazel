@@ -20,7 +20,9 @@
 (defn log-gamma [z]
   (let [z (n/positive! :gamma-argument z)]
     (if (< z 0.5)
-      (- (Math/log Math/PI) (Math/log (Math/sin (* Math/PI z))) (log-gamma (- 1 z)))
+      ;; Gamma(z+1)=z*Gamma(z). This recurrence avoids rounding
+      ;; sin(pi*z) in the subnormal range before taking its logarithm.
+      (- (log-gamma (+ 1.0 z)) (Math/log z))
       (let [z (- z 1.0)
             x (+ 0.99999999999980993
                  (n/sum (map-indexed (fn [i c] (/ c (+ z i 1.0))) lanczos)))
