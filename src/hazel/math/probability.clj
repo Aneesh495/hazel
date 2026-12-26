@@ -156,3 +156,19 @@
     (throw (ex-info "Expected nonnegative integer size" {:size size})))
   {:mean (/ (*' size (dec size)) 4)
    :variance (/ (*' size (dec size) (+' (*' 2 size) 5)) 72)})
+
+(defn fixed-cardinality-subset-moments
+  "Exact moments for sums over two abstract labelled subsets A and B in a
+   uniformly chosen binary vector of length n with exactly k ones.
+   Sizes a,b and intersection c determine the law's first two moments.
+   These are finite algebraic counts, not an empirical prediction."
+  [n k a b c]
+  (when-not (and (every? integer? [n k a b c]) (<= 1 n)
+                 (<= 0 k n) (<= 0 a n) (<= 0 b n)
+                 (<= (max 0 (- (+' a b) n)) c (min a b)))
+    (throw (ex-info "Invalid finite subset sizes" {:n n :k k :a a :b b :c c})))
+  (let [factor (if (= n 1) 0N (/ (*' k (- n k)) (*' n n (dec n))))
+        cov (fn [x y z] (*' factor (-' (*' n z) (*' x y))))]
+    {:mean-a (/ (*' k a) n) :mean-b (/ (*' k b) n)
+     :variance-a (cov a a a) :variance-b (cov b b b)
+     :covariance (cov a b c)}))
