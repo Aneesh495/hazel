@@ -42,3 +42,17 @@
     (is (thrown? clojure.lang.ExceptionInfo (p/clean {[2 0] 1N [1] 2N})))
     (is (= {[2 0] 1N} (p/clean {[2 0] 1N [1] 0N})))
     (is (= {} (p/add a (p/scale -1 a))))))
+
+(deftest exact-basis-order-independent-composition-oracle
+  (letfn [(product [dimensions order]
+            (if (zero? dimensions) [[]]
+                (for [x (range (inc order))
+                      tail (product (dec dimensions) order)]
+                  (into [x] tail))))]
+    (doseq [dimensions (range 1 6) order (range 6)]
+      (let [expected (->> (product dimensions order)
+                          (filter #(<= (reduce + %) order))
+                          (sort-by #(vector (reduce + %) %)) vec)]
+        (is (= expected (p/basis dimensions order))))))
+  ;; A constant ring may have many formal variables but exactly one term.
+  (is (= [(vec (repeat 10000 0))] (p/basis 10000 0))))
