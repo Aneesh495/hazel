@@ -180,3 +180,34 @@
         {:chromatic (color-count optimum) :optimal optimum
          :label-greedy (color-count label) :label-witness label
          :degree-greedy (color-count degree) :degree-witness degree}))))
+
+(defn finite-tree-profile
+  "Finite simple undirected graph with 1..6 integer vertices. Count spanning
+   trees and exact per-edge inclusion counts by acyclic partition search.
+   This is abstract graph mathematics, not an operational graph diagnostic."
+  [graph]
+  (let [vs (vec (sort (vertices graph))) n (count vs)]
+    (when (or (not (<= 1 n 6)) (not-every? integer? vs)
+              (some (fn [u] (or (contains? (get graph u #{}) u)
+                                (some #(not (contains? (get graph % #{}) u))
+                                      (get graph u #{})))) vs))
+      (throw (ex-info "Expected bounded finite simple undirected graph" {})))
+    (let [edges (vec (for [u vs v (sort (get graph u #{})) :when (< u v)] [u v]))
+          counts (volatile! (zipmap edges (repeat 0N)))
+          total (volatile! 0N)]
+      (letfn [(visit [i labels chosen]
+                (cond
+                  (= (count chosen) (dec n))
+                  (do (vswap! total +' 1)
+                      (doseq [e chosen] (vswap! counts update e +' 1)))
+                  (or (= i (count edges))
+                      (< (+ (count chosen) (- (count edges) i)) (dec n))) nil
+                  :else
+                  (let [[u v :as e] (edges i) a (labels u) b (labels v)]
+                    (visit (inc i) labels chosen)
+                    (when (not= a b)
+                      (visit (inc i)
+                             (into {} (map (fn [[k label]] [k (if (= label b) a label)]) labels))
+                             (conj chosen e))))))]
+        (visit 0 (zipmap vs vs) []))
+      {:trees @total :edge-inclusion @counts})))

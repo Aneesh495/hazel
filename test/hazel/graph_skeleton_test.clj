@@ -83,3 +83,36 @@
     (is (= 4 (:label-greedy r))))
   (is (thrown? clojure.lang.ExceptionInfo (g/finite-color-profile {0 #{0}})))
   (is (thrown? clojure.lang.ExceptionInfo (g/finite-color-profile {0 #{1} 1 #{}}))))
+
+(defn- det-small [rows]
+  (if (empty? rows) 1N
+      (reduce +' 0N
+              (map-indexed
+               (fn [i a] (*' (if (even? i) 1 -1) a
+                             (det-small (mapv (fn [row]
+                                               (vec (concat (take i row) (drop (inc i) row))))
+                                             (rest rows)))))
+               (first rows)))))
+
+(deftest finite-tree-counts-agree-with-independent-cofactors
+  (let [vs (vec (range 5)) es (vec (for [u vs v vs :when (< u v)] [u v]))]
+    (doseq [mask (range 1024)]
+      (let [g (reduce (fn [m [i [u v]]]
+                        (if (bit-test mask i) (-> m (update u conj v) (update v conj u)) m))
+                      (zipmap vs (repeat #{})) (map-indexed vector es))
+            r (g/finite-tree-profile g)
+            cofactor (det-small (mapv (fn [u] (mapv (fn [v]
+                                                      (cond (= u v) (count (g u))
+                                                            (contains? (g u) v) -1
+                                                            :else 0)) (rest vs))) (rest vs)))]
+        (is (= cofactor (:trees r)))
+        (is (= (* 4 cofactor) (reduce +' 0N (vals (:edge-inclusion r))))))))
+  (let [complete (into {} (for [u (range 5)] [u (disj (set (range 5)) u)]))
+        r (g/finite-tree-profile complete)]
+    (is (= 125 (:trees r)))
+    (is (every? #(= 50 %) (vals (:edge-inclusion r)))))
+  (is (= {:trees 1N :edge-inclusion {}} (g/finite-tree-profile {0 #{}})))
+  (is (= 0 (:trees (g/finite-tree-profile {0 #{} 1 #{}}))))
+  (is (= {[0 1] 1N [1 2] 1N}
+         (:edge-inclusion (g/finite-tree-profile {0 #{1} 1 #{0 2} 2 #{1}}))))
+  (is (thrown? clojure.lang.ExceptionInfo (g/finite-tree-profile {0 #{1} 1 #{}}))))
