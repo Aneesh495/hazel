@@ -29,9 +29,9 @@
 
 
 (deftest jacobi-rotation-with-extreme-finite-scaled-entries
-  (doseq [off [0.1 -0.1]]
+  (doseq [off [0.1 -0.1] diag [-1.0 1.0]]
     (let [scale 1e308
-          a [[-1.0 off] [off 1.0]]
+          a [[diag off] [off (- diag)]]
           expected (Math/hypot 1.0 off)
           result (sym/eigen (mapv #(mapv (fn [x] (* scale x)) %) a))
           values (mapv #(/ % scale) (:values result))]
