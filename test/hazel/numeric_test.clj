@@ -107,3 +107,16 @@
     (is (= Double/MIN_VALUE (n/dot [m m Double/MIN_VALUE] [2.0 -2.0 1.0])))
     (is (= ##Inf (n/dot [m] [2.0])))
     (is (= 32.0 (n/dot [1 2 3] [4 5 6])))))
+
+(deftest dot-recovers-aggregate-underflowed-finite-products
+  (let [a 1.0e-162
+        unit Double/MIN_VALUE]
+    (is (= 0.0 (* a a)))
+    ;; Each individual multiplication rounds to zero, but their sum
+    ;; rounds once to the smallest positive represented double.
+    (is (= unit (n/dot [a a a a] [a a a a])))
+    (is (= (- unit) (n/dot [a a a a] [(- a) (- a) (- a) (- a)])))
+    (is (= 0.0 (n/dot [a a a a] [a (- a) a (- a)])))
+    (is (= 0.0 (n/dot [a a] [a a])))
+    (is (= (* 2.0 unit) (n/dot (repeat 10 a) (repeat 10 a))))
+    (is (= unit (n/dot [0.0 a a a a] [a a a a a])))))

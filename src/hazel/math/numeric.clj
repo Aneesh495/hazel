@@ -66,10 +66,16 @@
   (same-size! xs ys)
   (let [products (mapv (fn [x y] (* (double x) (double y))) xs ys)
         result (sum products)]
-    ;; A nonfinite rounded product may cancel exactly with another one.
-    ;; Recover from the represented finite operands, not from their infinities.
+    ;; Overflowed products may cancel and several underflowed products
+    ;; may add to a representable subnormal. Recover from their exact
+    ;; represented finite operands before rounding the total.
     (if (and (every? finite? xs) (every? finite? ys)
-             (or (not-every? finite? products) (not (finite? result))))
+             (or (not-every? finite? products) (not (finite? result))
+                 (some true? (map (fn [x y p]
+                                    (and (not (zero? (double x)))
+                                         (not (zero? (double y)))
+                                         (< (abs p) Double/MIN_NORMAL)))
+                                  xs ys products))))
       (.doubleValue ^java.math.BigDecimal
         (reduce (fn [^java.math.BigDecimal total [x y]]
                   (.add total (.multiply (java.math.BigDecimal. (double x))
