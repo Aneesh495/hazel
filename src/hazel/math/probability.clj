@@ -89,7 +89,14 @@
 (defn kl-divergence [p q]
   (n/same-size! p q) (n/probability-vector! p) (n/probability-vector! q)
   (if (some true? (map #(and (pos? %1) (zero? %2)) p q)) ##Inf
-      (n/sum (map #(if (zero? %1) 0.0 (* %1 (Math/log (/ %1 %2)))) p q))))
+      (n/sum (map (fn [a b]
+                    (if (zero? a) 0.0
+                        (let [a (double a) b (double b)
+                              relative (/ (- a b) b)
+                              log-ratio (if (<= (abs relative) 0.5)
+                                          (Math/log1p relative)
+                                          (- (Math/log a) (Math/log b)))]
+                          (* a log-ratio)))) p q))))
 
 (defn total-variation [p q] (* 0.5 (n/distance p q)))
 

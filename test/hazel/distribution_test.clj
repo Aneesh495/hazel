@@ -32,3 +32,12 @@
 (deftest discrete-quantiles-reject-invalid-weights
   (is (thrown? clojure.lang.ExceptionInfo (d/quantile (sorted-map 0 -0.25 1 1.25) 0.5)))
   (is (thrown? clojure.lang.ExceptionInfo (d/quantile (sorted-map 0 ##NaN 1 1.0) 0.5))))
+
+(deftest relative-entropy-keeps-finite-log-ratios
+  (let [tiny Double/MIN_VALUE
+        divergence (probability/kl-divergence [1.0 0.0] [tiny 1.0])]
+    (is (Double/isFinite divergence))
+    (is (n/close? (- (Math/log tiny)) divergence))
+    (is (= ##Inf (probability/kl-divergence [1.0 0.0] [0.0 1.0])))
+    (is (= 0.0 (probability/kl-divergence [tiny 1.0] [tiny 1.0])))
+    (is (n/close? (Math/log 2.0) (probability/kl-divergence [1.0 0.0] [0.5 0.5])))))
