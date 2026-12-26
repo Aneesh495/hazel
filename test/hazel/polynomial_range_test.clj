@@ -25,3 +25,10 @@
     (is (= (+' m 2) (p/degree result)))
     (is (= (+' m 1) (p/degree (p/derivative result 0))))
     (is (= (+' m m) (p/degree (p/monomial [m m]))))))
+
+(deftest coordinate-exponent-overflow-is-explicit
+  (let [m Long/MAX_VALUE]
+    (is (= {[m] 1N} (p/multiply (p/monomial [(dec m)]) (p/monomial [1]))))
+    (is (thrown? clojure.lang.ExceptionInfo
+                 (p/multiply (p/monomial [m]) (p/monomial [1]))))
+    (is (= {[m 1] 1N} (p/multiply (p/monomial [m 0]) (p/monomial [0 1]))))))
