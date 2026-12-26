@@ -99,3 +99,11 @@
     (is (= 1.0 (n/sum [m m (- m) (- m) 1.0])))
     (is (= Double/MIN_VALUE (n/sum [m m (- m) (- m) Double/MIN_VALUE])))
     (is (= ##Inf (n/sum [m m])))))
+
+(deftest dot-recovers-cancelled-overflowing-finite-products
+  (let [m Double/MAX_VALUE]
+    (is (= 0.0 (n/dot [m m] [2.0 -2.0])))
+    (is (= 1.0 (n/dot [m m 1.0] [2.0 -2.0 1.0])))
+    (is (= Double/MIN_VALUE (n/dot [m m Double/MIN_VALUE] [2.0 -2.0 1.0])))
+    (is (= ##Inf (n/dot [m] [2.0])))
+    (is (= 32.0 (n/dot [1 2 3] [4 5 6])))))

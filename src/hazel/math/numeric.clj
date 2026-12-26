@@ -64,7 +64,18 @@
 
 (defn dot [xs ys]
   (same-size! xs ys)
-  (sum (map * xs ys)))
+  (let [products (mapv (fn [x y] (* (double x) (double y))) xs ys)
+        result (sum products)]
+    ;; A nonfinite rounded product may cancel exactly with another one.
+    ;; Recover from the represented finite operands, not from their infinities.
+    (if (and (every? finite? xs) (every? finite? ys)
+             (or (not-every? finite? products) (not (finite? result))))
+      (.doubleValue ^java.math.BigDecimal
+        (reduce (fn [^java.math.BigDecimal total [x y]]
+                  (.add total (.multiply (java.math.BigDecimal. (double x))
+                                         (java.math.BigDecimal. (double y)))))
+                java.math.BigDecimal/ZERO (map vector xs ys)))
+      result)))
 
 (defn l1 [xs] (sum (map abs xs)))
 (defn l2
