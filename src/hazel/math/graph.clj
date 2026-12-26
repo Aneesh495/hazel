@@ -58,3 +58,27 @@
   (filterv (fn [component]
              (every? #(set/subset? (set (get graph % #{})) component) component))
            (strongly-connected graph)))
+
+(defn reachability-skeleton
+  "Unique simple DAG cover for unweighted reachability only. Does not alter the
+   original graph or preserve edge labels, weights, or direct-edge meaning."
+  [graph]
+  (let [vs (vertices graph)
+        order (finishing-order graph)
+        position (zipmap order (range))]
+    (when (some (fn [[u neighbors]]
+                  (some #(>= (position %) (position u)) neighbors)) graph)
+      (throw (ex-info "Reachability skeleton requires a DAG" {})))
+    (let [closure (reduce (fn [c u]
+                            (assoc c u
+                                   (reduce (fn [xs v] (into (conj xs v) (get c v)))
+                                           #{} (get graph u #{}))))
+                          {} order)
+          reduced (into {} (for [u vs
+                                 :let [neighbors (set (get graph u #{}))
+                                       covered (reduce into #{} (map closure neighbors))]]
+                             [u (set/difference neighbors covered)]))
+          omitted (set (for [[u neighbors] graph v neighbors
+                             :when (not (contains? (get reduced u) v))]
+                         [u v]))]
+      {:reduced reduced :omitted omitted})))
