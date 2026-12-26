@@ -92,3 +92,26 @@
             (if (= n 1) [[total]]
                 (for [x (range (inc total)) rest (of-degree (dec n) (- total x))] (into [x] rest))))]
     (vec (mapcat #(of-degree dimensions %) (range (inc maximum-order))))))
+
+
+(defn unit-range
+  "Exact Bernstein hull of a sparse univariate polynomial on [0,1].
+  Reject multivariate, non-rational, or over-budget inputs rather than
+  silently projecting them or switching to floating point."
+  [p]
+  (when-not (and (map? p) (<= (count p) 33)
+                 (every? (fn [[e c]]
+                           (and (vector? e) (= 1 (count e))
+                                (integer? (first e)) (<= 0 (first e) 32)
+                                (or (integer? c) (ratio? c)))) p))
+    (n/fail "Expected bounded sparse univariate rational polynomial" {}))
+  (let [degree (reduce max 0 (map first (keys p)))
+        coefficients (mapv #(get p [%] 0N) (range (inc degree)))
+        bernstein (mapv (fn [k]
+                          (reduce +' 0N
+                                  (for [i (range (inc k))]
+                                    (*' (coefficients i)
+                                        (/ (probability/choose k i)
+                                           (probability/choose degree i))))))
+                        (range (inc degree)))]
+    {:bernstein bernstein :bounds [(apply min bernstein) (apply max bernstein)]}))
