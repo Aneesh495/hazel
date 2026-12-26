@@ -211,3 +211,40 @@
                              (conj chosen e))))))]
         (visit 0 (zipmap vs vs) []))
       {:trees @total :edge-inclusion @counts})))
+
+(defn finite-parent-choice-profile
+  "Abstract finite simple undirected graph, 1..6 integer labels. For a fixed
+   root, count assignments of one neighbor to each other label. A valid
+   rooted tree has no directed cycle before reaching the root. Report the
+   number of invalid assignments by shortest cycle length, distinguishing
+   the naive product of degrees from the actual tree count."
+  [graph root]
+  (let [vs (vec (sort (vertices graph))) n (count vs)]
+    (when (or (not (<= 1 n 6)) (not-every? integer? vs)
+              (not (some #{root} vs))
+              (some (fn [u] (or (contains? (get graph u #{}) u)
+                                (some #(not (contains? (get graph % #{}) u))
+                                      (get graph u #{})))) vs))
+      (throw (ex-info "Expected bounded finite simple undirected graph and root" {})))
+    (let [others (vec (remove #{root} vs))
+          count-all (volatile! 0N)
+          count-valid (volatile! 0N)
+          cycles (volatile! (sorted-map))]
+      (letfn [(cycle-length [parents start]
+                (loop [u start seen {} depth 0]
+                  (cond (= u root) nil
+                        (contains? seen u) (- depth (seen u))
+                        :else (recur (parents u) (assoc seen u depth) (inc depth)))))
+              (visit [i parents]
+                (if (= i (count others))
+                  (do (vswap! count-all +' 1)
+                      (if-let [shortest (seq (keep #(cycle-length parents %) others))]
+                        (vswap! cycles update (apply min shortest) (fnil +' 0N) 1N)
+                        (vswap! count-valid +' 1)))
+                  (let [u (others i)]
+                    (doseq [v (sort (get graph u #{}))]
+                      (visit (inc i) (assoc parents u v))))))]
+        (visit 0 {}))
+      {:assignments @count-all :rooted-trees @count-valid
+       :cyclic-assignments (-' @count-all @count-valid)
+       :shortest-cycle-lengths @cycles})))
