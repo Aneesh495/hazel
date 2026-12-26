@@ -50,7 +50,17 @@
                                     (+ (- s t) x)
                                     (+ (- x t) s)))]))
                       [0.0 0.0] xs)]
-    (+ s c)))
+    (let [result (+ s c)]
+      ;; A finite sum can cross the binary64 range temporarily. Compensated
+      ;; arithmetic then produces NaN, so recover using exact represented
+      ;; double inputs rather than rescaling away a tiny signed residual.
+      (if (or (finite? result) (not-every? finite? xs))
+        result
+        (.doubleValue
+          ^java.math.BigDecimal
+          (reduce (fn [^java.math.BigDecimal a x]
+                    (.add a (java.math.BigDecimal. (double x))))
+                  java.math.BigDecimal/ZERO xs))))))
 
 (defn dot [xs ys]
   (same-size! xs ys)

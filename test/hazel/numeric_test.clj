@@ -90,3 +90,12 @@
     (is (= original shifted)))
   (doseq [input [[] [##-Inf ##-Inf] [##NaN] [##Inf]]]
     (is (thrown? clojure.lang.ExceptionInfo (n/log-normalize input)))))
+
+
+(deftest compensated-sum-replays-exact-finite-overflowed-intermediates
+  (let [m Double/MAX_VALUE]
+    (is (= m (n/sum [m m (- m)])))
+    (is (= (- m) (n/sum [(- m) (- m) m])))
+    (is (= 1.0 (n/sum [m m (- m) (- m) 1.0])))
+    (is (= Double/MIN_VALUE (n/sum [m m (- m) (- m) Double/MIN_VALUE])))
+    (is (= ##Inf (n/sum [m m])))))
