@@ -143,3 +143,11 @@
     (is (= -3 (:maximum-median2 r))))
   (is (nil? (n/bounded-median-witness-range 4 0 1)))
   (is (thrown? clojure.lang.ExceptionInfo (n/bounded-median-witness-range 8 0 1))))
+
+(deftest close-extreme-finite-values-do-not-compare-two-overflows
+  (let [m Double/MAX_VALUE]
+    (is (false? (n/close? m (- m) 0.0 1.5)))
+    (is (true? (n/close? m (- m) 0.0 2.0)))
+    (is (false? (n/close? (- m) m (/ m 4.0) 1.5)))
+    (is (true? (n/close? m (- m) (/ m 2.0) 1.5)))
+    (is (true? (n/close? m m 0.0 0.0)))))
