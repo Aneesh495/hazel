@@ -29,7 +29,9 @@
     (n/fail "Polynomial product expansion budget exceeded" {}))
   (clean (reduce (fn [result [[ma ca] [mb cb]]]
                    (n/same-size! ma mb)
-                   (update result (mapv + ma mb) (fnil +' 0N) (*' ca cb)))
+                   (let [exponents (mapv +' ma mb)]
+                     (doseq [e exponents] (n/natural! :exponent e))
+                     (update result exponents (fnil +' 0N) (*' ca cb))))
                  {} (for [a a b b] [a b]))))
 
 (defn power [p exponent dimensions]
