@@ -56,3 +56,25 @@
   (is (n/close? 1.4142135623730951 (/ (n/l2 [1.0e308 1.0e308]) 1.0e308) 1.0e-15 1.0e-15))
   (is (n/close? 1.4142135623730951 (/ (n/l2 [1.0e-300 1.0e-300]) 1.0e-300) 1.0e-15 1.0e-15))
   (is (= Double/MIN_VALUE (n/l2 [Double/MIN_VALUE 0.0]))))
+
+(deftest centered-pair-moments-match-exact-offset-oracle
+  (doseq [k (range 0 52 3)
+          a (range -3 4)
+          b (range -3 4)]
+    (let [x [a b (- a) 2]
+          y [b a 3 (- b)]
+          n (count x)
+          exact (fn [xs ys]
+                  (- (/ (reduce + (map * xs ys)) n)
+                     (* (/ (reduce + xs) n) (/ (reduce + ys) n))))
+          offset (Math/pow 2.0 k)
+          out (n/centered-pair-moments (mapv #(+ offset %) x)
+                                       (mapv #(- % offset) y))]
+      (is (= n (:count out)))
+      (is (n/close? (double (exact x x)) (:variance-x out) 1e-12 1e-12))
+      (is (n/close? (double (exact y y)) (:variance-y out) 1e-12 1e-12))
+      (is (n/close? (double (exact x y)) (:covariance out) 1e-12 1e-12))))
+  (is (= {:count 1 :variance-x 0.0 :variance-y 0.0 :covariance 0.0}
+         (n/centered-pair-moments [7.0] [-3.0])))
+  (doseq [[x y] [[[] []] [[1] []] [[##NaN] [1]] [[##Inf] [3]]]]
+    (is (thrown? clojure.lang.ExceptionInfo (n/centered-pair-moments x y)))))
