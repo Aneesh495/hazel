@@ -154,3 +154,24 @@
         (if (zero? (peek division))
           (recur (pop division) x (conj roots x))
           (recur remaining (inc x) roots))))))
+
+(defn toeplitz-shape-witness
+  "Find a negative order-two Toeplitz minor for a strictly positive finite
+  rational coefficient vector, or return nil after checking every relevant
+  translated minor. The off-support coefficients are zero. A negative minor
+  needs both off-diagonal entries positive, so the finite witness search is
+  sufficient for this domain. Does not assert higher-order total positivity."
+  [coefficients]
+  (when-not (and (vector? coefficients) (<= 1 (count coefficients) 64)
+                 (every? #(and (or (integer? %) (ratio? %)) (pos? %))
+                         coefficients))
+    (n/fail "Expected 1..64 strictly positive exact coefficients" {}))
+  (let [size (count coefficients)]
+    (first
+      (for [d (range 1 size) j (range d size) k (range (inc j) size)
+            :let [a (coefficients j) b (coefficients k)
+                  c (coefficients (- j d)) e (coefficients (- k d))
+                  determinant (-' (*' a e) (*' b c))]
+            :when (neg? determinant)]
+        {:rows [0 d] :columns [j k] :entries [[a b] [c e]]
+         :determinant determinant}))))
