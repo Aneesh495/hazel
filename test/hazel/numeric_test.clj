@@ -47,3 +47,12 @@
     (is (= [m m] (n/linspace m m 2)))
     (is (every? true? (map n/close? [-3.0 -1.0 1.0 3.0] (n/linspace -3.0 3.0 4))))
     (is (= [1.0 2.0 3.0] (n/linspace 1.0 3.0 3)))))
+
+(deftest euclidean-norm-does-not-square-extreme-coordinates
+  (is (= 5.0 (n/l2 [3.0 4.0])))
+  (is (= 0.0 (n/l2 [])))
+  (is (= 1.0e308 (n/l2 [1.0e308])))
+  (is (= 1.0e-300 (n/l2 [-1.0e-300])))
+  (is (n/close? 1.4142135623730951 (/ (n/l2 [1.0e308 1.0e308]) 1.0e308) 1.0e-15 1.0e-15))
+  (is (n/close? 1.4142135623730951 (/ (n/l2 [1.0e-300 1.0e-300]) 1.0e-300) 1.0e-15 1.0e-15))
+  (is (= Double/MIN_VALUE (n/l2 [Double/MIN_VALUE 0.0]))))
