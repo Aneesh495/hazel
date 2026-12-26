@@ -175,3 +175,47 @@
             :when (neg? determinant)]
         {:rows [0 d] :columns [j k] :entries [[a b] [c e]]
          :determinant determinant}))))
+
+(defn- exact-rational? [x] (or (integer? x) (ratio? x)))
+
+(defn- interval-variation [coefficients a b]
+  (let [degree (dec (count coefficients))
+        transformed
+        (reduce (fn [out [k c]]
+                  (reduce (fn [row [i j]]
+                            (update row (+ i j) +'
+                                    (*' c (probability/choose k i)
+                                        (integer-power a (- k i))
+                                        (integer-power b i)
+                                        (probability/choose (- degree k) j))))
+                          out (for [i (range (inc k)) j (range (inc (- degree k)))] [i j])))
+                (vec (repeat (inc degree) 0N)) (map-indexed vector coefficients))
+        signs (map pos? (remove zero? transformed))]
+    (count (filter (fn [[x y]] (not= x y)) (partition 2 1 signs)))))
+
+(defn interval-subdivision-variation
+  "Exact rational Descartes bounds before and after one open-interval split.
+  The midpoint multiplicity is accounted for separately from both open
+  subintervals. A positive bound is not a root-existence proof."
+  [coefficients a b]
+  (when-not (and (vector? coefficients) (<= 1 (count coefficients) 33)
+                 (every? exact-rational? coefficients)
+                 (some (complement zero?) coefficients)
+                 (exact-rational? a) (exact-rational? b) (< a b))
+    (n/fail "Expected nonzero bounded exact polynomial and increasing rational interval" {}))
+  (let [cs (vec (reverse (drop-while zero? (reverse coefficients))))
+        degree (dec (count cs))
+        midpoint (/ (+' a b) 2)
+        translated (mapv (fn [j]
+                          (reduce +' 0N
+                                  (for [k (range j (inc degree))]
+                                    (*' (cs k) (probability/choose k j)
+                                        (integer-power midpoint (- k j))))))
+                        (range (inc degree)))
+        multiplicity (count (take-while zero? translated))
+        parent (interval-variation cs a b)
+        left (interval-variation cs a midpoint)
+        right (interval-variation cs midpoint b)
+        combined (+ left right multiplicity)]
+    {:parent parent :left left :right right :midpoint midpoint
+     :midpoint-multiplicity multiplicity :combined combined :slack (- parent combined)}))

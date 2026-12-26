@@ -100,3 +100,35 @@
     (is (nil? (p/toeplitz-shape-witness [Long/MAX_VALUE Long/MAX_VALUE Long/MAX_VALUE])))
     (doseq [bad [[] [1 0 1] [1 -1] [1.0] (vec (repeat 65 1))]]
       (is (thrown? clojure.lang.ExceptionInfo (p/toeplitz-shape-witness bad))))))
+
+(deftest exact-open-interval-subdivision-accounting
+  ;; Rootless positive quadratic, but two parent variations disappear after splitting.
+  (is (= {:parent 2 :left 0 :right 0 :midpoint -5/2
+          :midpoint-multiplicity 0 :combined 0 :slack 2}
+         (p/interval-subdivision-variation [5 4 1] -4 -1)))
+  ;; Double midpoint root counted exactly once, endpoints not counted.
+  (is (= {:parent 2 :left 0 :right 0 :midpoint 0
+          :midpoint-multiplicity 2 :combined 2 :slack 0}
+         (p/interval-subdivision-variation [0 0 -1 0 1] -1 1)))
+  (letfn [(samples [n lo]
+            (if (zero? n) [[]]
+                (for [r (range lo 3) xs (samples (dec n) r)] (into [r] xs))))
+          (mul [cs ds]
+            (let [n (+ (count cs) (count ds) -1)]
+              (mapv (fn [k] (reduce +' 0N
+                                (for [i (range (count cs))
+                                      :let [j (- k i)] :when (<= 0 j (dec (count ds)))]
+                                  (*' (cs i) (ds j))))) (range n))))]
+    (doseq [rs (mapcat #(samples % -2) (range 3))
+            q [nil -1 0 1] a (range -2 3) b (range (inc a) 3)]
+      (let [linear (reduce mul [1] (mapv #(vector (- %) 1) rs))
+            cs (if (nil? q) linear (mul linear [(+ (* q q) 1) (* -2 q) 1]))
+            report (p/interval-subdivision-variation cs a b)
+            actual (count (filter #(< a % b) rs))
+            atmid (count (filter #(= (* 2 %) (+ a b)) rs))]
+        (is (= atmid (:midpoint-multiplicity report)))
+        (is (>= (:parent report) (:combined report) actual))
+        (is (even? (:slack report)))
+        (is (even? (- (:combined report) actual))))))
+  (is (thrown? clojure.lang.ExceptionInfo (p/interval-subdivision-variation [0 0] -1 1)))
+  (is (thrown? clojure.lang.ExceptionInfo (p/interval-subdivision-variation [1] 1 1))))
