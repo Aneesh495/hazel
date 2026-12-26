@@ -116,3 +116,26 @@
   (is (= {[0 1] 1N [1 2] 1N}
          (:edge-inclusion (g/finite-tree-profile {0 #{1} 1 #{0 2} 2 #{1}}))))
   (is (thrown? clojure.lang.ExceptionInfo (g/finite-tree-profile {0 #{1} 1 #{}}))))
+
+(deftest independent-parent-assignment-counts-explain-the-degree-proxy
+  (let [vs (vec (range 5)) es (vec (for [u vs v vs :when (< u v)] [u v]))]
+    (doseq [mask (range 1024)]
+      (let [g (reduce (fn [m [i [u v]]]
+                        (if (bit-test mask i) (-> m (update u conj v) (update v conj u)) m))
+                      (zipmap vs (repeat #{})) (map-indexed vector es))
+            r (g/finite-parent-choice-profile g 0)]
+        (is (= (:assignments r) (reduce *' 1N (map #(count (g %)) (rest vs)))))
+        (is (= (:rooted-trees r) (:trees (g/finite-tree-profile g))))
+        (is (= (:cyclic-assignments r) (reduce +' 0N (vals (:shortest-cycle-lengths r))))))))
+  (let [complete (into {} (for [u (range 5)] [u (disj (set (range 5)) u)]))
+        r (g/finite-parent-choice-profile complete 0)]
+    (is (= 256 (:assignments r)))
+    (is (= 125 (:rooted-trees r)))
+    (is (= 131 (:cyclic-assignments r))))
+  (let [path {0 #{1} 1 #{0 2} 2 #{1 3} 3 #{2 4} 4 #{3}}
+        r (g/finite-parent-choice-profile path 0)]
+    (is (= {:assignments 8N :rooted-trees 1N :cyclic-assignments 7N :shortest-cycle-lengths {2 7N}} r)))
+  (let [g {0 #{} 1 #{2} 2 #{1}}]
+    (is (= {:assignments 1N :rooted-trees 0N :cyclic-assignments 1N :shortest-cycle-lengths {2 1N}}
+           (g/finite-parent-choice-profile g 0))))
+  (is (thrown? clojure.lang.ExceptionInfo (g/finite-parent-choice-profile {0 #{}} 1))))
