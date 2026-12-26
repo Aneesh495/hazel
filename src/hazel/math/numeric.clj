@@ -112,9 +112,22 @@
   (max 0.0 (min 1.0 (double x))))
 
 (defn linspace [start end n]
-  (finite! :start start) (finite! :end end) (natural! :n n)
-  (when (< n 2) (fail "linspace requires at least two points" {:n n}))
-  (mapv #(+ start (* (- end start) (/ % (double (dec n))))) (range n)))
+  (let [start (finite! :start start) end (finite! :end end) n (natural! :n n)]
+    (when (< n 2) (fail "linspace requires at least two points" {:n n}))
+    (let [last-index (dec n) delta (- end start)
+          ;; Splitting the endpoints before subtraction keeps the half-span
+          ;; finite when opposite-sign endpoints have an unrepresentable span.
+          midpoint (+ (* 0.5 start) (* 0.5 end))
+          half-span (- (* 0.5 end) (* 0.5 start))]
+      (mapv (fn [i]
+              (cond (zero? i) start
+                    (= i last-index) end
+                    :else (let [t (/ i (double last-index))
+                                v (if (finite? delta)
+                                    (+ start (* delta t))
+                                    (+ midpoint (* half-span (- (* 2.0 t) 1.0))))]
+                            (max (min start end) (min (max start end) v)))))
+            (range n)))))
 
 (defn checked-result [label xs]
   (let [xs (vec xs)]
