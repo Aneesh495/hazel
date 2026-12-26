@@ -77,7 +77,7 @@
 (defn shift [p delta]
   (reduce add {} (map (fn [[exponents coefficient]] (scale coefficient (shift-monomial exponents delta))) p)))
 
-(defn degree [p] (reduce max 0 (map #(reduce + %) (keys p))))
+(defn degree [p] (reduce max 0 (map #(reduce +' %) (keys p))))
 
 (defn basis
   "All monomials up to a total degree, ordered by degree then lexicographically."
