@@ -136,3 +136,28 @@
   (let [xs (vec xs)]
     (doseq [x xs] (finite! label x))
     xs))
+
+(defn centered-pair-moments
+  "Population variance and covariance of finite paired scalar coordinates.
+   First anchor each represented coordinate, then center residuals. Empty
+   pairs, mismatched dimensions or nonfinite intermediate/results are errors.
+   Information lost in binary64 conversion cannot be recovered."
+  [xs ys]
+  (same-size! xs ys)
+  (when (empty? xs) (fail "Expected at least one pair" {}))
+  (let [xs (mapv #(finite! :x %) xs)
+        ys (mapv #(finite! :y %) ys)
+        ax (first xs) ay (first ys)
+        dx (checked-result :residual (map #(- % ax) xs))
+        dy (checked-result :residual (map #(- % ay) ys))
+        n (double (count dx))
+        mx (/ (sum dx) n) my (/ (sum dy) n)
+        cx (mapv #(- % mx) dx) cy (mapv #(- % my) dy)
+        ;; Divide before summing to reduce avoidable overflow of the total.
+        moment (fn [as bs]
+                 (finite! :moment
+                          (sum (map (fn [a b] (* (/ a n) b)) as bs))))]
+    {:count (count xs)
+     :variance-x (moment cx cx)
+     :variance-y (moment cy cy)
+     :covariance (moment cx cy)}))
