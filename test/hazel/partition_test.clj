@@ -23,3 +23,21 @@
   (is (= [1N] (p/length-counts 0 :odd)))
   (is (thrown? clojure.lang.ExceptionInfo (p/length-counts -1 :odd)))
   (is (thrown? clojure.lang.ExceptionInfo (p/length-counts 2 :all))))
+
+(defn literal-bounded-digits [caps]
+  (if (empty? caps) [[]]
+      (for [x (range (inc (first caps))) tail (literal-bounded-digits (rest caps))]
+        (cons x tail))))
+
+(deftest bounded-digit-window-counts-match-literal-populations
+  (doseq [n (range 6) caps (literal-bounded-digits (repeat n 3))]
+    (let [actual (p/bounded-digit-counts caps)
+          literal (frequencies (map #(reduce + %) (literal-bounded-digits caps)))]
+      (is (= actual (mapv #(get literal % 0) (range (inc (reduce + caps))))))
+      (is (= actual (vec (reverse actual))))
+      (is (every? (fn [[a b c]] (>= (*' b b) (*' a c))) (partition 3 1 actual)))))
+  (let [hard (p/bounded-digit-counts (repeat 12 8))]
+    (is (= 12434998005N (nth hard 48)))
+    (is (= 282429536481N (reduce +' hard))))
+  (is (thrown? clojure.lang.ExceptionInfo (p/bounded-digit-counts [9])))
+  (is (thrown? clojure.lang.ExceptionInfo (p/bounded-digit-counts [-1]))))
