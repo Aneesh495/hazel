@@ -276,3 +276,30 @@
                        negative :second-majorizes
                        :else :equal)
        :breakpoints gaps :positive-witness positive :negative-witness negative})))
+
+
+(defn subset-monotonicity-witness
+  "Exact finite integer set-function diagnostic. Edge monotonicity and
+   nonnegative signed subset coefficients are independent reported facts.
+   A negative coefficient is not by itself a monotonicity violation."
+  [n values]
+  (when-not (and (integer? n) (<= 0 n 8) (vector? values)
+                 (= (bit-shift-left 1 n) (count values))
+                 (every? integer? values))
+    (fail "Expected bounded exact subset function" {}))
+  (let [size (count values)
+        bad-edge (first (for [s (range size) i (range n)
+                              :when (not (bit-test s i))
+                              :let [t (bit-set s i)]
+                              :when (> (values s) (values t))]
+                          [s t]))
+        coefficients (reduce (fn [a i]
+                               (mapv (fn [s]
+                                       (if (bit-test s i)
+                                         (-' (a s) (a (bit-clear s i)))
+                                         (a s)))
+                                     (range size)))
+                             values (range n))
+        negative (first (keep-indexed (fn [s v] (when (neg? v) [s v])) coefficients))]
+    {:monotone? (nil? bad-edge) :violating-edge bad-edge
+     :nonnegative? (nil? negative) :negative-coefficient negative}))
