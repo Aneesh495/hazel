@@ -280,3 +280,13 @@
                                                         last-index)))))
                            (range size))]
         (is (= expected (n/linspace (* a u) (* b u) size)))))))
+
+(deftest log-sum-preserves-small-shifted-tail
+  (doseq [tail [-40.0 -100.0 -745.0]]
+    (let [expected (Math/log1p (Math/exp tail))]
+      (is (pos? expected))
+      (is (= expected (n/log-sum-exp [0.0 tail])))
+      (is (= expected (n/log-sum-exp [tail 0.0])))
+      (is (= expected (:log-normalizer (n/log-normalize [0.0 tail]))))))
+  (is (= (Math/log 2.0) (n/log-sum-exp [0.0 0.0])))
+  (is (= 0.0 (n/log-sum-exp [0.0 ##-Inf]))))
