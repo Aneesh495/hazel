@@ -163,3 +163,20 @@
     (is (= {0 1430, 1 3432, 2 3640, 3 2548, 4 1260, 5 440, 6 104, 7 15, 8 1}
            (:counts result))))
   (is (thrown? clojure.lang.ExceptionInfo (p/conditioned-prefix-maximum-law 4 1))))
+
+(deftest conditional-fixed-subsets-agree-with-literal-permutations
+  (doseq [size (range 9)]
+    (let [groups (group-by count
+                   (for [perm (permutations-of (range size))]
+                     (set (keep-indexed (fn [i v] (when (= i v) i)) perm))))]
+      (doseq [k (range (inc size)) r (range (inc size))]
+        (let [population (get groups k)
+              required (range r)
+              expected (when (seq population)
+                         (/ (count (filter #(every? % required) population))
+                            (count population)))]
+          (is (= expected (p/fixed-subset-given-fixed-count size k r)))))))
+  (is (= 1/190 (p/fixed-subset-given-fixed-count 20 2 2)))
+  (is (= 1 (p/fixed-subset-given-fixed-count 0 0 0)))
+  (is (nil? (p/fixed-subset-given-fixed-count 8 7 0)))
+  (is (thrown? clojure.lang.ExceptionInfo (p/fixed-subset-given-fixed-count 65 0 0))))

@@ -234,3 +234,16 @@
      :counts counts
      :probabilities (into (sorted-map) (map (fn [[h mass]] [h (/ mass total)]) counts))
      :expected-maximum (/ (reduce +' 0N (map (fn [[h mass]] (*' h mass)) counts)) total)}))
+
+(defn fixed-subset-given-fixed-count
+  "Exact probability that r specified different labels are fixed, conditional
+   on exactly k fixed points in a uniformly random finite permutation.
+   An impossible conditioning event (k = size-1) has no probability."
+  [size k r]
+  (when-not (and (integer? size) (<= 0 size 64)
+                 (integer? k) (<= 0 k size)
+                 (integer? r) (<= 0 r size))
+    (throw (ex-info "Invalid finite fixed-point conditioning" {})))
+  (cond (= k (dec size)) nil
+        (> r k) 0N
+        :else (/ (choose (- size r) (- k r)) (choose size k))))
