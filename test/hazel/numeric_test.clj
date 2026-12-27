@@ -266,3 +266,17 @@
     (is (= u (:covariance same)))
     (is (= (- u) (:covariance opposite)))
     (is (= 1.0 (:variance-x (n/centered-pair-moments [0.0 2.0] [0.0 2.0]))))))
+
+
+(deftest subnormal-grid-rational-index-ties-are-rounded-once
+  (let [u Double/MIN_VALUE]
+    (is (= [0.0 0.0 u (* 2.0 u) (* 2.0 u) (* 2.0 u)
+            (* 3.0 u) (* 4.0 u) (* 4.0 u) (* 4.0 u) (* 5.0 u)]
+           (n/linspace 0.0 (* 5.0 u) 11)))
+    (doseq [a (range -8 9) b (range -8 9) size (range 2 18)]
+      (let [last-index (dec size)
+            expected (mapv (fn [i]
+                             (* u (Math/rint (double (/ (+ (* a (- last-index i)) (* b i))
+                                                        last-index)))))
+                           (range size))]
+        (is (= expected (n/linspace (* a u) (* b u) size)))))))
