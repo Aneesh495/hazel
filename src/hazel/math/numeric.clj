@@ -99,7 +99,15 @@
 
 (defn scale [a xs] (mapv #(* (double a) (double %)) xs))
 (defn add [xs ys] (same-size! xs ys) (mapv + xs ys))
-(defn axpy [a xs ys] (same-size! xs ys) (mapv #(+ (* a %1) %2) xs ys))
+(defn axpy [a xs ys]
+  (same-size! xs ys)
+  (mapv (fn [x y]
+          ;; Keep exact integer/rational arithmetic, but fuse represented
+          ;; floating operands so an overflowing product may cancel.
+          (if (and (some float? [a x y]) (every? finite? [a x y]))
+            (Math/fma (double a) (double x) (double y))
+            (+ (* a x) y)))
+        xs ys))
 
 (defn probability-vector!
   "Allows substochastic vectors only when requested. Does not normalize data."
