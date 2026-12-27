@@ -87,7 +87,14 @@
 (defn l2
   "Euclidean norm without unrepresentable coordinate squares."
   [xs]
-  (reduce (fn [norm x] (Math/hypot (double norm) (double x))) 0.0 xs))
+  (let [xs (mapv double xs)
+        scale (reduce max 0.0 (map abs xs))]
+    ;; Repeated hypot calls round each subnormal intermediate, potentially
+    ;; losing contributions that become representable in aggregate. Normalize
+    ;; only this extreme domain and round after summing the scaled squares.
+    (if (and (every? finite? xs) (pos? scale) (< scale Double/MIN_NORMAL))
+      (* scale (Math/sqrt (sum (map (fn [x] (let [v (/ x scale)] (* v v))) xs))))
+      (reduce (fn [norm x] (Math/hypot (double norm) (double x))) 0.0 xs))))
 (defn distance [xs ys] (same-size! xs ys) (l1 (map - xs ys)))
 
 (defn scale [a xs] (mapv #(* (double a) (double %)) xs))
