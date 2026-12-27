@@ -248,3 +248,54 @@
       {:assignments @count-all :rooted-trees @count-valid
        :cyclic-assignments (-' @count-all @count-valid)
        :shortest-cycle-lengths @cycles})))
+
+
+(defn- tree-cofactor [rows]
+  (if (empty? rows) 1N
+      (reduce +' 0N
+              (map-indexed
+               (fn [i a]
+                 (*' (if (even? i) 1 -1) a
+                     (tree-cofactor (mapv (fn [row]
+                                           (vec (concat (take i row) (drop (inc i) row))))
+                                         (rest rows)))))
+               (first rows)))))
+
+(defn finite-tree-pair-profile
+  "Exact joint inclusion of distinct edges in spanning trees of a finite
+   simple abstract graph (1..6 integer vertices). Forcing two edges and
+   contracting them preserves parallel-edge multiplicities; loops disappear.
+   Gaps are unnormalized negative covariances, not probabilities. A disconnected
+   graph has zero counts and gaps; no uniform tree distribution is implied."
+  [graph]
+  (let [{:keys [trees edge-inclusion] :as profile} (finite-tree-profile graph)
+        vs (vec (sort (vertices graph)))
+        es (vec (sort (keys edge-inclusion)))
+        contract (fn [labels [u v]]
+                   (let [a (labels u) b (labels v)]
+                     (into {} (map (fn [[k x]] [k (if (= x b) a x)]) labels))))
+        joint (fn [e f]
+                (let [labels (reduce contract (zipmap vs vs) [e f])
+                      classes (vec (sort (set (vals labels))))
+                      indices (zipmap classes (range))
+                      m (count classes)
+                      lap (reduce (fn [rows [u v]]
+                                    (let [a (indices (labels u)) b (indices (labels v))]
+                                      (if (= a b) rows
+                                          (-> rows
+                                              (update-in [a a] inc)
+                                              (update-in [b b] inc)
+                                              (update-in [a b] dec)
+                                              (update-in [b a] dec)))))
+                                  (vec (repeat m (vec (repeat m 0N)))) es)]
+                  (tree-cofactor (mapv #(subvec % 1) (subvec lap 1)))))
+        pairs (for [i (range (count es)) j (range (inc i) (count es))]
+                [(es i) (es j)])
+        counts (into (sorted-map) (map (fn [[e f :as pair]] [pair (joint e f)]) pairs))]
+    (assoc profile
+           :pair-inclusion counts
+           :negative-association-gap
+           (into (sorted-map)
+                 (map (fn [[[e f :as pair] c]]
+                        [pair (-' (*' (edge-inclusion e) (edge-inclusion f)) (*' trees c))])
+                      counts)))))

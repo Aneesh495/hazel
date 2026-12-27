@@ -139,3 +139,52 @@
     (is (= {:assignments 1N :rooted-trees 0N :cyclic-assignments 1N :shortest-cycle-lengths {2 1N}}
            (g/finite-parent-choice-profile g 0))))
   (is (thrown? clojure.lang.ExceptionInfo (g/finite-parent-choice-profile {0 #{}} 1))))
+
+
+(defn- choose-edges [es k]
+  (cond (zero? k) [[]]
+        (< (count es) k) []
+        :else (concat (map #(cons (first es) %) (choose-edges (rest es) (dec k)))
+                      (choose-edges (rest es) k))))
+
+(deftest joint-tree-inclusion-matches-literally-enumerated-subsets
+  (let [counts (atom [0 0 0 0 0])]
+    (doseq [n (range 1 6)
+            :let [vs (vec (range n))
+                  es (vec (for [u vs v vs :when (< u v)] [u v]))]
+            mask (range (bit-shift-left 1 (count es)))]
+      (let [chosen (vec (keep-indexed (fn [i e] (when (bit-test mask i) e)) es))
+            adjacency (fn [xs]
+                        (reduce (fn [m [u v]] (-> m (update u conj v) (update v conj u)))
+                                (zipmap vs (repeat #{})) xs))
+            graph (adjacency chosen)
+            literal (filter (fn [xs]
+                              (let [a (adjacency xs)]
+                                (every? #(oracle-reach a 0 %) vs)))
+                            (choose-edges chosen (dec n)))
+            total (count literal)
+            report (g/finite-tree-pair-profile graph)]
+        (is (= total (:trees report)))
+        (swap! counts update 0 inc)
+        (swap! counts update 1 + total)
+        (doseq [i (range (count chosen)) j (range (inc i) (count chosen))]
+          (let [e (chosen i) f (chosen j)
+                c (count (filter #(and (some #{e} %) (some #{f} %)) literal))
+                a (count (filter #(some #{e} %) literal))
+                b (count (filter #(some #{f} %) literal))
+                gap (- (* a b) (* c total))]
+            (is (= c (get (:pair-inclusion report) [e f])))
+            (is (= gap (get (:negative-association-gap report) [e f])))
+            (is (not (neg? gap)))
+            (swap! counts update 2 inc)
+            (when (pos? total)
+              (swap! counts update (if (pos? gap) 3 4) inc))))))
+    (is (= [1099 8136 11766 7179 3270] @counts)))
+  (let [complete (into {} (for [u (range 5)] [u (disj (set (range 5)) u)]))
+        r (g/finite-tree-pair-profile complete)]
+    (is (= 15 (get (:pair-inclusion r) [[0 1] [0 2]])))
+    (is (= 20 (get (:pair-inclusion r) [[0 1] [2 3]])))
+    (is (= 625 (get (:negative-association-gap r) [[0 1] [0 2]])))
+    (is (= 0 (get (:negative-association-gap r) [[0 1] [2 3]]))))
+  (is (empty? (:pair-inclusion (g/finite-tree-pair-profile {0 #{}}))))
+  (is (thrown? clojure.lang.ExceptionInfo (g/finite-tree-pair-profile {0 #{1} 1 #{}}))))
