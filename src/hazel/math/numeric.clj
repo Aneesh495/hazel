@@ -144,9 +144,16 @@
       (let [weights (mapv #(Math/exp (- (double %) m)) xs)]
         {:maximum m :weights weights :mass (sum weights)}))))
 
+(defn- shifted-log-increment [weights]
+  ;; One shifted weight is exactly one. Sum the remaining weights
+  ;; separately, so rounding 1+tail cannot erase a tiny log normalizer.
+  (let [i (.indexOf ^java.util.List weights 1.0)
+        tail (sum (concat (subvec weights 0 i) (subvec weights (inc i))))]
+    (Math/log1p tail)))
+
 (defn log-sum-exp [xs]
-  (let [{:keys [maximum mass]} (shifted-log-mass xs)]
-    (if (= maximum ##-Inf) ##-Inf (+ maximum (Math/log mass)))))
+  (let [{:keys [maximum weights]} (shifted-log-mass xs)]
+    (if (= maximum ##-Inf) ##-Inf (+ maximum (shifted-log-increment weights)))))
 
 (defn log-normalize [log-weights]
   (let [{:keys [maximum weights mass]} (shifted-log-mass log-weights)]
@@ -154,7 +161,7 @@
     ;; The absolute log normalizer can lose its small log-mass increment at
     ;; large offsets. Normalize the shifted weights before adding it back.
     {:probabilities (mapv #(/ (double %) mass) weights)
-     :log-normalizer (+ maximum (Math/log mass))}))
+     :log-normalizer (+ maximum (shifted-log-increment weights))}))
 
 (defn close?
   ([x y] (close? x y 1.0e-10 1.0e-8))
