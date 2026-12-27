@@ -238,3 +238,26 @@
           {:count (count matches)
            :minimum-median2 (median2 lo) :maximum-median2 (median2 hi)
            :minimum-witness lo :maximum-witness hi})))))
+
+
+(defn finite-hinge-comparison
+  "Exact hinge-sum comparison for equal-mass rational vectors. The difference
+   sum((x-t)+)-sum((y-t)+) is affine between consecutive sample values,
+   so every possible sign change is witnessed at a breakpoint. Synthetic
+   finite algebra only; no distribution fit or real-world decision."
+  [xs ys]
+  (let [exact? #(or (integer? %) (ratio? %))]
+    (when-not (and (sequential? xs) (sequential? ys) (<= 1 (count xs) 32)
+                   (= (count xs) (count ys)) (every? exact? (concat xs ys))
+                   (= (reduce +' 0 xs) (reduce +' 0 ys)))
+      (fail "Expected equal-mass bounded exact vectors" {}))
+    (let [hinge (fn [values t] (reduce +' 0 (map #(max 0 (-' % t)) values)))
+          gaps (mapv (fn [t] [t (-' (hinge xs t) (hinge ys t))])
+                     (sort (distinct (concat xs ys))))
+          positive (first (filter #(pos? (second %)) gaps))
+          negative (first (filter #(neg? (second %)) gaps))]
+      {:relation (cond (and positive negative) :incomparable
+                       positive :first-majorizes
+                       negative :second-majorizes
+                       :else :equal)
+       :breakpoints gaps :positive-witness positive :negative-witness negative})))

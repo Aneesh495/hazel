@@ -160,3 +160,32 @@
     (is (= u (n/l2 [u u])))
     (is (= 5.0 (n/l2 [3.0 4.0])))
     (is (= ##Inf (n/l2 [Double/MAX_VALUE Double/MAX_VALUE])))))
+
+
+(deftest hinge-majorization-agrees-with-independent-top-prefix-oracle
+  (letfn [(samples [n lo]
+            (if (zero? n) [[]]
+                (for [x (range lo 7)
+                      tail (samples (dec n) x)] (into [x] tail))))
+          (relation [a b]
+            (let [gaps (map - (reductions + (reverse a)) (reductions + (reverse b)))
+                  pos (some pos? gaps) neg (some neg? gaps)]
+              (cond (and pos neg) :incomparable pos :first-majorizes
+                    neg :second-majorizes :else :equal)))]
+    (let [groups (mapcat #(vals (group-by (fn [v] (reduce + v)) (samples % 0))) (range 1 6))
+          pairs (for [g groups a g b g] [a b])
+          results (mapv (fn [[a b]]
+                          (let [result (n/finite-hinge-comparison a b)
+                                expected (relation a b)]
+                            (is (= expected (:relation result)))
+                            (is (= (sort (distinct (concat a b))) (map first (:breakpoints result))))
+                            result)) pairs)]
+      (is (= 13933 (count results)))
+      (is (= 1990 (count (filter #(= :incomparable (:relation %)) results))))))
+  (let [result (n/finite-hinge-comparison [0 3 3] [1 1 4])]
+    (is (= :incomparable (:relation result)))
+    (is (= [1 1] (:positive-witness result)))
+    (is (= [3 -1] (:negative-witness result))))
+  (is (= :first-majorizes (:relation (n/finite-hinge-comparison [1/2 3/2] [1 1]))))
+  (is (thrown? clojure.lang.ExceptionInfo (n/finite-hinge-comparison [1] [2])))
+  (is (thrown? clojure.lang.ExceptionInfo (n/finite-hinge-comparison [1.0] [1.0]))))
