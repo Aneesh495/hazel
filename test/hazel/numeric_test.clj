@@ -203,3 +203,12 @@
         (is (= expected (n/linspace (* a u) (* b u) n)))))
     (is (= [u (* 2.0 u) (* 2.0 u)] (n/linspace u (* 2.0 u) 3)))
     (is (= [1.0 2.0 3.0] (n/linspace 1.0 3.0 3)))))
+
+(deftest axpy-recovers-finite-fused-product-cancellation
+  (let [m Double/MAX_VALUE
+        u Double/MIN_VALUE]
+    (is (= [m (- m)] (n/axpy 2.0 [m (- m)] [(- m) m])))
+    (is (= [(* 2.0 u) (* -2.0 u)] (n/axpy 0.5 [u (- u)] [u (- u)])))
+    (is (= [5 8] (n/axpy 2 [1 2] [3 4])))
+    (is (= [5/6] (n/axpy 1/2 [1] [1/3])))
+    (is (= [4.0] (n/axpy 0.5 [4.0] [2.0])))))
