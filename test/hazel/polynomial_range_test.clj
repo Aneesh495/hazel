@@ -132,3 +132,39 @@
         (is (even? (- (:combined report) actual))))))
   (is (thrown? clojure.lang.ExceptionInfo (p/interval-subdivision-variation [0 0] -1 1)))
   (is (thrown? clojure.lang.ExceptionInfo (p/interval-subdivision-variation [1] 1 1))))
+
+
+(deftest consecutive-sample-newton-exact-endpoint-census
+  (letfn [(samples [n]
+            (if (zero? n) [[]] (for [x (range -2 3) tail (samples (dec n))] (into [x] tail))))
+          (lagrange [xs x]
+            (reduce +' 0N
+                    (for [i (range (count xs))]
+                      (*' (xs i)
+                          (reduce *' 1N
+                                  (for [j (range (count xs)) :when (not= i j)]
+                                    (/ (-' x j) (-' i j))))))))]
+    (let [cases (for [n (range 2 7) xs (samples n)] xs)
+          census (reduce
+                  (fn [[total lower extreme maximum] xs]
+                    (let [n (count xs)
+                          {:keys [coefficients degree]} (p/finite-sample-newton xs)
+                          before (p/evaluate-finite-sample-newton coefficients -1)
+                          after (p/evaluate-finite-sample-newton coefficients n)]
+                      (is (= (lagrange xs -1) before))
+                      (is (= (lagrange xs n) after))
+                      [(inc total) (+ lower (if (or (nil? degree) (< degree (dec n))) 1 0))
+                       (+ extreme (if (or (> (max before (-' before)) 2) (> (max after (-' after)) 2)) 1 0))
+                       (max maximum (max before (-' before)) (max after (-' after)))]))
+                  [0 0 0 0] cases)]
+      (is (= [19525 437 19350 126] census)))
+    (let [{:keys [coefficients degree]} (p/finite-sample-newton [1 -1 -2 -2])]
+      (is (= [1 -2 1 0] coefficients))
+      (is (= 2 degree))
+      (is (= -1 (p/evaluate-finite-sample-newton coefficients 4)))
+      (is (= (lagrange [1 -1 -2 -2] 1/2)
+             (p/evaluate-finite-sample-newton coefficients 1/2))))
+    (is (nil? (:degree (p/finite-sample-newton [0 0]))))
+    (is (= 0 (:degree (p/finite-sample-newton [2/3]))))
+    (is (thrown? clojure.lang.ExceptionInfo (p/finite-sample-newton [])))
+    (is (thrown? clojure.lang.ExceptionInfo (p/finite-sample-newton [1.0])))))

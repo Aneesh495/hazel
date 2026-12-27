@@ -219,3 +219,32 @@
         combined (+ left right multiplicity)]
     {:parent parent :left left :right right :midpoint midpoint
      :midpoint-multiplicity multiplicity :combined combined :slack (- parent combined)}))
+
+
+(defn finite-sample-newton
+  "Unique minimum-degree polynomial over Q through the given consecutive
+  samples at indices 0,...,n-1. Coefficients multiply generalized
+  binomial(x,k); degree nil denotes the zero polynomial. No assumption
+  about future samples is made."
+  [samples]
+  (when-not (and (vector? samples) (<= 1 (count samples) 64)
+                 (every? exact-rational? samples))
+    (n/fail "Expected 1..64 exact rational samples" {}))
+  (let [coefficients
+        (loop [row samples out []]
+          (if (empty? row) out
+              (recur (mapv -' (subvec row 1) (pop row))
+                     (conj out (first row)))))]
+    {:coefficients coefficients
+     :degree (last (keep-indexed (fn [i c] (when-not (zero? c) i)) coefficients))}))
+
+(defn evaluate-finite-sample-newton
+  "Evaluate consecutive-sample Newton coefficients at an exact rational x."
+  [coefficients x]
+  (when-not (and (vector? coefficients) (<= 1 (count coefficients) 64)
+                 (every? exact-rational? coefficients) (exact-rational? x))
+    (n/fail "Expected bounded Newton coefficients and exact rational point" {}))
+  (loop [k 0 basis 1N total 0N]
+    (if (= k (count coefficients)) total
+        (recur (inc k) (/ (*' basis (-' x k)) (inc k))
+               (+' total (*' basis (coefficients k)))))))
