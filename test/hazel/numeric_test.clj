@@ -189,3 +189,17 @@
   (is (= :first-majorizes (:relation (n/finite-hinge-comparison [1/2 3/2] [1 1]))))
   (is (thrown? clojure.lang.ExceptionInfo (n/finite-hinge-comparison [1] [2])))
   (is (thrown? clojure.lang.ExceptionInfo (n/finite-hinge-comparison [1.0] [1.0]))))
+
+
+(deftest linspace-rounds-subnormal-interpolants-only-once
+  (let [u Double/MIN_VALUE]
+    ;; Integer subnormal units make midpoint and quarter-point rounding
+    ;; independently checkable, including ties to the even significand.
+    (doseq [a (range -8 9) b (range -8 9) n [3 5]]
+      (let [expected (mapv (fn [i]
+                             (* u (Math/rint (/ (+ (* a (- (dec n) i)) (* b i))
+                                                  (double (dec n))))))
+                           (range n))]
+        (is (= expected (n/linspace (* a u) (* b u) n)))))
+    (is (= [u (* 2.0 u) (* 2.0 u)] (n/linspace u (* 2.0 u) 3)))
+    (is (= [1.0 2.0 3.0] (n/linspace 1.0 3.0 3)))))
