@@ -247,3 +247,29 @@
   (cond (= k (dec size)) nil
         (> r k) 0N
         :else (/ (choose (- size r) (- k r)) (choose size k))))
+
+(defn- narayana [size peaks]
+  (cond
+    (zero? size) (if (zero? peaks) 1N 0N)
+    (not (<= 1 peaks size)) 0N
+    :else (quot (*' (choose size peaks) (choose size (dec peaks))) size)))
+
+(defn dyck-first-return-given-peaks
+  "Exact distribution of the first return semilength, conditional on a
+   prescribed number of peaks in a finite nonnegative balanced word.
+   No first return for the empty word or an impossible conditioning event."
+  [size peaks]
+  (when-not (and (integer? size) (<= 0 size 64)
+                 (integer? peaks) (<= 0 peaks size))
+    (throw (ex-info "Invalid finite balanced-word parameters" {})))
+  (when (and (pos? size) (pos? peaks))
+    (let [mass (narayana size peaks)
+          counts (mapv (fn [j]
+                         (if (= j 1)
+                           (narayana (dec size) (dec peaks))
+                           (reduce +' 0N
+                             (for [a (range (inc peaks))]
+                               (*' (narayana (dec j) a)
+                                   (narayana (- size j) (- peaks a)))))))
+                       (range 1 (inc size)))]
+      {:count mass :counts counts :probabilities (mapv #(/ % mass) counts)})))
