@@ -176,6 +176,23 @@
     (fail "Probability outside rounding allowance" {:value x}))
   (max 0.0 (min 1.0 (double x))))
 
+(defn- subnormal-grid-point [start end i last-index]
+  ;; In the subnormal lattice each endpoint is an exact signed integer
+  ;; number of minimum units. Interpolate with the integer index ratio,
+  ;; not its separately rounded binary64 representation.
+  (let [units (fn [value]
+                (let [m (bigint (bit-and (Double/doubleToRawLongBits (double value))
+                                        Long/MAX_VALUE))]
+                  (if (neg? value) (- m) m)))
+        numerator (+' (*' (units start) (- last-index i)) (*' (units end) i))
+        magnitude (abs numerator)
+        q (quot magnitude last-index)
+        r (rem magnitude last-index)
+        rounded (if (or (> (*' 2 r) last-index)
+                        (and (= (*' 2 r) last-index) (odd? q)))
+                  (inc q) q)]
+    (* (if (neg? numerator) -1.0 1.0) (double rounded) Double/MIN_VALUE)))
+
 (defn linspace [start end n]
   (let [start (finite! :start start) end (finite! :end end) n (natural! :n n)]
     (when (< n 2) (fail "linspace requires at least two points" {:n n}))
@@ -187,6 +204,9 @@
       (mapv (fn [i]
               (cond (zero? i) start
                     (= i last-index) end
+                    (and (<= (abs start) Double/MIN_NORMAL)
+                         (<= (abs end) Double/MIN_NORMAL))
+                    (subnormal-grid-point start end i last-index)
                     :else (let [t (/ i (double last-index))
                                 v (if (finite? delta)
                                     (if (and (not (zero? delta)) (< (abs delta) Double/MIN_NORMAL))
