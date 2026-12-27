@@ -252,3 +252,17 @@
          (n/subset-monotonicity-witness 2 [0 1 1 1])))
   (is (thrown? clojure.lang.ExceptionInfo (n/subset-monotonicity-witness 2 [0 1])))
   (is (thrown? clojure.lang.ExceptionInfo (n/subset-monotonicity-witness 1 [0 1.0]))))
+
+
+(deftest paired-population-moments-round-subnormal-total-only-once
+  (let [a 2.0e-162
+        u Double/MIN_VALUE
+        xs [a (- a) a (- a)]
+        ys (mapv - xs)
+        same (n/centered-pair-moments xs xs)
+        opposite (n/centered-pair-moments xs ys)]
+    (is (= u (:variance-x same)))
+    (is (= u (:variance-y same)))
+    (is (= u (:covariance same)))
+    (is (= (- u) (:covariance opposite)))
+    (is (= 1.0 (:variance-x (n/centered-pair-moments [0.0 2.0] [0.0 2.0]))))))

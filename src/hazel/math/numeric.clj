@@ -221,8 +221,23 @@
         cx (mapv #(- % mx) dx) cy (mapv #(- % my) dy)
         ;; Divide before summing to reduce avoidable overflow of the total.
         moment (fn [as bs]
-                 (finite! :moment
-                          (sum (map (fn [a b] (* (/ a n) b)) as bs))))]
+                 (let [terms (mapv (fn [a b] (* (/ a n) b)) as bs)
+                       tiny? (some true? (map (fn [a b term]
+                                               (and (not (zero? a)) (not (zero? b))
+                                                    (< (abs term) Double/MIN_NORMAL)))
+                                             as bs terms))
+                       result (if tiny?
+                                (.doubleValue
+                                  (.divide
+                                    ^java.math.BigDecimal
+                                    (reduce (fn [^java.math.BigDecimal total [a b]]
+                                              (.add total (.multiply (java.math.BigDecimal. (double a))
+                                                                     (java.math.BigDecimal. (double b)))))
+                                            java.math.BigDecimal/ZERO (map vector as bs))
+                                    (java.math.BigDecimal/valueOf (long n))
+                                    java.math.MathContext/DECIMAL128))
+                                (sum terms))]
+                   (finite! :moment result)))]
     {:count (count xs)
      :variance-x (moment cx cx)
      :variance-y (moment cy cy)
