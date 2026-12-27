@@ -151,3 +151,12 @@
     (is (false? (n/close? (- m) m (/ m 4.0) 1.5)))
     (is (true? (n/close? m (- m) (/ m 2.0) 1.5)))
     (is (true? (n/close? m m 0.0 0.0)))))
+
+(deftest euclidean-norm-rounds-subnormal-total-only-once
+  (let [u Double/MIN_VALUE]
+    (is (= (* 2.0 u) (n/l2 [u u u u])))
+    (is (= (* 3.0 u) (n/l2 (repeat 9 (- u)))))
+    (is (= (* 5.0 u) (n/l2 [(* 3.0 u) (* 4.0 u)])))
+    (is (= u (n/l2 [u u])))
+    (is (= 5.0 (n/l2 [3.0 4.0])))
+    (is (= ##Inf (n/l2 [Double/MAX_VALUE Double/MAX_VALUE])))))
