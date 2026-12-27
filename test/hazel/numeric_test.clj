@@ -223,3 +223,32 @@
       (is (= expected (n/dot [a 1.0] [(* sign b) (- sign)])))))
   (is (= 0.0 (n/dot [2.0 2.0] [3.0 -3.0])))
   (is (= 32.0 (n/dot [1 2 3] [4 5 6]))))
+
+
+(deftest subset-monotonicity-is-not-positive-mobius-expansion
+  (doseq [n (range 1 4)
+          :let [size (bit-shift-left 1 n)]
+          mask (range (bit-shift-left 1 size))]
+    (let [values (mapv #(if (bit-test mask %) 1 0) (range size))
+          comparable (for [a (range size) b (range size)
+                           :when (= a (bit-and a b))]
+                       (<= (values a) (values b)))
+          literal (mapv (fn [s]
+                          (reduce + (for [t (range (inc s))
+                                          :when (= t (bit-and t s))]
+                                      (* (if (even? (Long/bitCount (bit-xor s t))) 1 -1)
+                                         (values t)))))
+                        (range size))
+          result (n/subset-monotonicity-witness n values)]
+      (is (= (every? true? comparable) (:monotone? result)))
+      (is (= (every? #(>= % 0) literal) (:nonnegative? result)))
+      (when-let [[a b] (:violating-edge result)]
+        (is (> (values a) (values b))))
+      (when-let [[s v] (:negative-coefficient result)]
+        (is (= v (literal s)))
+        (is (neg? v)))))
+  (is (= {:monotone? true :violating-edge nil :nonnegative? false
+          :negative-coefficient [3 -1]}
+         (n/subset-monotonicity-witness 2 [0 1 1 1])))
+  (is (thrown? clojure.lang.ExceptionInfo (n/subset-monotonicity-witness 2 [0 1])))
+  (is (thrown? clojure.lang.ExceptionInfo (n/subset-monotonicity-witness 1 [0 1.0]))))
