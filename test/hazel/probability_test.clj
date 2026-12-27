@@ -145,3 +145,21 @@
       (is (= 531441/4225 (/ joint (*' a b)))))
     (is (thrown? clojure.lang.ExceptionInfo
                  (p/finite-period-joint-probability 3 [0] 1/3)))))
+
+(deftest conditioned-prefix-maximum-law-matches-exhaustive-symbol-strings
+  (doseq [length (range 0 11) endpoint (range (- length) (inc length) 2)]
+    (let [literal (frequencies
+                    (for [mask (range (bit-shift-left 1 length))
+                          :let [xs (mapv #(if (bit-test mask %) 1 -1) (range length))]
+                          :when (= (reduce + xs) endpoint)]
+                      (apply max (reductions + 0 xs))))
+          observed (p/conditioned-prefix-maximum-law length endpoint)]
+      (is (= literal (:counts observed)))
+      (is (= 1 (reduce +' (vals (:probabilities observed)))))
+      (is (= (reduce + (vals literal)) (:total observed)))))
+  (let [result (p/conditioned-prefix-maximum-law 16 0)]
+    (is (= 12870 (:total result)))
+    (is (= 1/9 (get-in result [:probabilities 0])))
+    (is (= {0 1430, 1 3432, 2 3640, 3 2548, 4 1260, 5 440, 6 104, 7 15, 8 1}
+           (:counts result))))
+  (is (thrown? clojure.lang.ExceptionInfo (p/conditioned-prefix-maximum-law 4 1))))
