@@ -206,3 +206,31 @@
             (map (fn [k] (+' (power probability k)
                              (power (- 1 probability) k)))
                  sizes))))
+
+(defn conditioned-prefix-maximum-law
+  "Exact distribution of the maximum prefix sum (including zero) of an
+   abstract fair +/-1 symbol string, conditional on its terminal sum.
+   Counts use integer dynamic programming; probabilities are rational."
+  [length endpoint]
+  (when-not (and (integer? length) (<= 0 length 128)
+                 (integer? endpoint) (<= (- length) endpoint length)
+                 (even? (+ length endpoint)))
+    (throw (ex-info "Invalid finite symbol-string endpoint" {})))
+  (let [states (loop [remaining length current {[0 0] 1N}]
+                 (if (zero? remaining) current
+                     (recur (dec remaining)
+                            (reduce-kv (fn [next [balance maximum] mass]
+                                         (reduce (fn [out symbol]
+                                                   (let [value (+ balance symbol)]
+                                                     (update out [value (max maximum value)]
+                                                             (fnil +' 0N) mass)))
+                                                 next [-1 1]))
+                                       {} current))))
+        counts (into (sorted-map)
+                     (for [[[balance maximum] mass] states :when (= balance endpoint)]
+                       [maximum mass]))
+        total (reduce +' 0N (vals counts))]
+    {:total total
+     :counts counts
+     :probabilities (into (sorted-map) (map (fn [[h mass]] [h (/ mass total)]) counts))
+     :expected-maximum (/ (reduce +' 0N (map (fn [[h mass]] (*' h mass)) counts)) total)}))
