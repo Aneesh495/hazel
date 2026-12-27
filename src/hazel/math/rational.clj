@@ -41,3 +41,21 @@
     (if (= k order) terms
         (let [next (/ (*' term x) (inc k))]
           (recur (inc k) next (conj terms next))))))
+
+
+(defn- positive-gcd [a b]
+  (if (zero? b) a (recur b (mod a b))))
+
+(defn rational-gap-spectrum
+  "Exact gap histogram of reduced fractions in [0,1] with denominator <= n.
+   Each ordered coprime pair b,d with b+d>n occurs exactly once; its
+   gap is 1/(b*d). No fraction list or sorting is needed."
+  [n]
+  (when-not (and (integer? n) (<= 1 n 256))
+    (n/fail "Expected integer denominator bound 1..256" {:bound n}))
+  (reduce (fn [hist [b d]]
+            (update hist (/ 1 (*' b d)) (fnil inc 0)))
+          (sorted-map)
+          (for [b (range 1 (inc n)) d (range (inc (- n b)) (inc n))
+                :when (= 1 (positive-gcd b d))]
+            [b d])))
