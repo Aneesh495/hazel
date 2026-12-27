@@ -212,3 +212,14 @@
     (is (= [5 8] (n/axpy 2 [1 2] [3 4])))
     (is (= [5/6] (n/axpy 1/2 [1] [1/3])))
     (is (= [4.0] (n/axpy 0.5 [4.0] [2.0])))))
+
+(deftest dot-replays-cancelled-normal-products-before-rounding
+  (doseq [k (range 27 32)
+          sign [1.0 -1.0]]
+    (let [e (Math/scalb (double 1.0) (int (- k)))
+          a (+ 1.0 e) b (- 1.0 e)
+          expected (* sign (- (* e e)))]
+      (is (= 1.0 (* a b)))
+      (is (= expected (n/dot [a 1.0] [(* sign b) (- sign)])))))
+  (is (= 0.0 (n/dot [2.0 2.0] [3.0 -3.0])))
+  (is (= 32.0 (n/dot [1 2 3] [4 5 6]))))
