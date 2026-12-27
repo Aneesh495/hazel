@@ -180,3 +180,34 @@
   (is (= 1 (p/fixed-subset-given-fixed-count 0 0 0)))
   (is (nil? (p/fixed-subset-given-fixed-count 8 7 0)))
   (is (thrown? clojure.lang.ExceptionInfo (p/fixed-subset-given-fixed-count 65 0 0))))
+
+(deftest first-return-law-matches-literal-balanced-words
+  (letfn [(paths [remaining balance]
+            (if (zero? remaining)
+              (if (zero? balance) [[]] [])
+              (concat
+                (map #(cons 1 %) (paths (dec remaining) (inc balance)))
+                (when (pos? balance)
+                  (map #(cons -1 %) (paths (dec remaining) (dec balance)))))))
+          (peaks [xs] (count (filter #(= [1 -1] %) (partition 2 1 xs))))
+          (first-return [xs]
+            (quot (inc (first (keep-indexed (fn [i x] (when (zero? x) i))
+                                             (rest (reductions + 0 xs))))) 2))]
+    (doseq [size (range 1 9)]
+      (let [groups (group-by peaks (paths (* 2 size) 0))]
+        (doseq [k (range (inc size))]
+          (let [population (get groups k)
+                actual (p/dyck-first-return-given-peaks size k)]
+            (if (seq population)
+              (let [literal (frequencies (map first-return population))
+                    counts (mapv #(get literal % 0) (range 1 (inc size)))]
+                (is (= counts (:counts actual)))
+                (is (= (count population) (:count actual)))
+                (is (= (mapv #(/ % (count population)) counts) (:probabilities actual))))
+              (is (nil? actual))))))))
+  (let [hard (p/dyck-first-return-given-peaks 20 10)]
+    (is (= 1551580888 (:count hard)))
+    (is (= 9/38 (first (:probabilities hard))))
+    (is (= 1 (reduce +' (:probabilities hard)))))
+  (is (nil? (p/dyck-first-return-given-peaks 0 0)))
+  (is (thrown? clojure.lang.ExceptionInfo (p/dyck-first-return-given-peaks 65 1))))
