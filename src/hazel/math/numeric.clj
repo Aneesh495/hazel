@@ -178,7 +178,11 @@
                     (= i last-index) end
                     :else (let [t (/ i (double last-index))
                                 v (if (finite? delta)
-                                    (+ start (* delta t))
+                                    (if (and (not (zero? delta)) (< (abs delta) Double/MIN_NORMAL))
+                                      ;; Fused evaluation rounds the complete represented
+                                      ;; subnormal interpolant rather than its tiny increment.
+                                      (Math/fma (double delta) (double t) (double start))
+                                      (+ start (* delta t)))
                                     (+ midpoint (* half-span (- (* 2.0 t) 1.0))))]
                             (max (min start end) (min (max start end) v)))))
             (range n)))))
