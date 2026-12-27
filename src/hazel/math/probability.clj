@@ -1,6 +1,7 @@
 (ns hazel.math.probability
   "Probability laws and explicit upper bounds for truncated Poisson sums."
-  (:require [hazel.math.numeric :as n]))
+  (:require [hazel.math.numeric :as n]
+            [hazel.math.graph :as graph]))
 
 (defn choose
   "Exact combinatorial factor. Counts below the reaction order have zero hazard."
@@ -181,3 +182,27 @@
     {:mean-a (/ (*' k a) n) :mean-b (/ (*' k b) n)
      :variance-a (cov a a a) :variance-b (cov b b b)
      :covariance (cov a b c)}))
+
+(defn finite-period-joint-probability
+  "Exact joint probability of finite equality periods in a synthetic iid
+   Bernoulli sequence. Components, not individual period events, factor."
+  [length periods probability]
+  (when-not (and (integer? length) (<= 1 length 4096)
+                 (sequential? periods) (seq periods)
+                 (every? #(and (integer? %) (<= 1 % length)) periods)
+                 (rational? probability) (<= 0 probability 1))
+    (throw (ex-info "Invalid finite period probability model" {})))
+  (let [rows (reduce (fn [g period]
+                       (reduce (fn [m i]
+                                 (-> m
+                                     (update i conj (+ i period))
+                                     (update (+ i period) conj i)))
+                               g (range (- length period))))
+                     (zipmap (range length) (repeat #{}))
+                     (distinct periods))
+        power (fn [x k] (reduce *' 1N (repeat k x)))
+        sizes (map count (graph/weak-components rows))]
+    (reduce *' 1N
+            (map (fn [k] (+' (power probability k)
+                             (power (- 1 probability) k)))
+                 sizes))))

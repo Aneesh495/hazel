@@ -121,3 +121,27 @@
   (doseq [z [0.001 0.01 0.1 0.25 0.49]]
     (is (< (abs (- (+ (p/log-gamma z) (Math/log z))
                   (p/log-gamma (+ z 1.0)))) 1e-13))))
+
+(deftest finite-period-joint-probability-matches-literal-bernoulli-words
+  (let [period? (fn [xs period]
+                  (every? true? (map = xs (drop period xs))))
+        direct (fn [length periods probability]
+                 (reduce +'
+                         0N
+                         (for [mask (range (bit-shift-left 1 length))
+                               :let [xs (mapv #(if (bit-test mask %) 1 0) (range length))]
+                               :when (every? #(period? xs %) periods)]
+                           (reduce *' 1N
+                                   (map #(if (= % 1) probability (- 1 probability)) xs)))))]
+    (doseq [length (range 1 9)
+            a (range 1 (inc length)) b (range a (inc length))
+            probability [0 1/3 1/2 1]]
+      (is (= (direct length [a b] probability)
+             (p/finite-period-joint-probability length [a b] probability))))
+    (let [joint (p/finite-period-joint-probability 12 [1 2] 1/3)
+          a (p/finite-period-joint-probability 12 [1] 1/3)
+          b (p/finite-period-joint-probability 12 [2] 1/3)]
+      (is (= a joint))
+      (is (= 531441/4225 (/ joint (*' a b)))))
+    (is (thrown? clojure.lang.ExceptionInfo
+                 (p/finite-period-joint-probability 3 [0] 1/3)))))
