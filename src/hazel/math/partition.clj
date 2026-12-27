@@ -22,3 +22,20 @@
       initial
       (if (= family :odd) (range 1 (inc n) 2) (range 1 (inc n))))
      n)))
+
+(defn bounded-digit-counts
+  "Exact histogram of sums of abstract labelled bounded digits. One sliding
+   window per cap, with a single entering and leaving coefficient per cell."
+  [caps]
+  (when-not (and (sequential? caps) (<= (count caps) 12)
+                 (every? #(and (integer? %) (<= 0 % 8)) caps))
+    (throw (ex-info "Invalid bounded digit caps" {:caps caps})))
+  (reduce
+   (fn [old cap]
+     (loop [i 0 window 0N out []]
+       (if (= i (+ (count old) cap))
+         out
+         (let [with-entering (+' window (get old i 0N))
+               following (-' with-entering (get old (- i cap 1) 0N))]
+           (recur (inc i) following (conj out following))))))
+   [1N] caps))
