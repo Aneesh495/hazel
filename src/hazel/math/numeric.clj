@@ -71,6 +71,9 @@
     ;; represented finite operands before rounding the total.
     (if (and (every? finite? xs) (every? finite? ys)
              (or (not-every? finite? products) (not (finite? result))
+                 ;; Rounded normal products can cancel to zero although
+                 ;; their exact residual is not zero.
+                 (and (zero? result) (some pos? products) (some neg? products))
                  (some true? (map (fn [x y p]
                                     (and (not (zero? (double x)))
                                          (not (zero? (double y)))
