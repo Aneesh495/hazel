@@ -30,12 +30,15 @@
         ^doubles input (double-array p) output (double-array size)]
     (dotimes [i size]
       (let [value (aget input i)]
-        (aset-double output i (- (aget output i) (* value (aget exits i))))
-        (loop [edge (aget offsets i)]
-          (when (< edge (aget offsets (inc i)))
-            (let [j (aget targets edge)]
-              (aset-double output j (+ (aget output j) (* value (aget rates edge)))))
-            (recur (inc edge))))))
+        ;; Compiled generator rates and exits are finite. A zero input
+        ;; contributes only zero to every destination, so skip its edge list.
+        (when-not (zero? value)
+          (aset-double output i (- (aget output i) (* value (aget exits i))))
+          (loop [edge (aget offsets i)]
+            (when (< edge (aget offsets (inc i)))
+              (let [j (aget targets edge)]
+                (aset-double output j (+ (aget output j) (* value (aget rates edge)))))
+              (recur (inc edge)))))))
     (vec output)))
 
 (defn stochastic-product
@@ -56,12 +59,15 @@
              inv (/ 1.0 (double lambda))]
          (dotimes [i size]
            (let [value (aget input i)]
-             (aset-double output i (+ (aget output i) (* value (- 1.0 (* inv (aget exits i))))))
-             (loop [edge (aget offsets i)]
-               (when (< edge (aget offsets (inc i)))
-                 (let [j (aget targets edge)]
-                   (aset-double output j (+ (aget output j) (* value inv (aget rates edge)))))
-                 (recur (inc edge))))))
+             ;; If the reciprocal is nonfinite, retain the original IEEE
+             ;; arithmetic even on zero rows so exceptional values are not masked.
+             (when (or (not (zero? value)) (not (Double/isFinite inv)))
+               (aset-double output i (+ (aget output i) (* value (- 1.0 (* inv (aget exits i))))))
+               (loop [edge (aget offsets i)]
+                 (when (< edge (aget offsets (inc i)))
+                   (let [j (aget targets edge)]
+                     (aset-double output j (+ (aget output j) (* value inv (aget rates edge)))))
+                   (recur (inc edge)))))))
          (vec output)))))
 
 (defn backward-product
