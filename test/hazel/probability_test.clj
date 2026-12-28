@@ -211,3 +211,17 @@
     (is (= 1 (reduce +' (:probabilities hard)))))
   (is (nil? (p/dyck-first-return-given-peaks 0 0)))
   (is (thrown? clojure.lang.ExceptionInfo (p/dyck-first-return-given-peaks 65 1))))
+
+(deftest small-count-binomial-preserves-large-trial-probabilities
+  (doseq [trials [1000000000000 1000000000000000 Long/MAX_VALUE]]
+    (let [prob (/ 1.0 (double trials))
+          expected-one (+ (Math/log (* (double trials) prob))
+                          (* (dec trials) (Math/log1p (- prob))))
+          expected-two (+ (Math/log (* 0.5 (* (double trials) prob) (* (double (dec trials)) prob)))
+                          (* (- trials 2) (Math/log1p (- prob))))]
+      (is (< (abs (- expected-one (p/binomial-log-pmf 1 trials prob))) 1e-10))
+      (is (< (abs (- expected-two (p/binomial-log-pmf 2 trials prob))) 1e-10))
+      (is (< (abs (- (* trials (Math/log1p (- prob))) (p/binomial-log-pmf 0 trials prob))) 1e-10))))
+  (let [trials 1000000000000 prob (- 1.0 1e-12)
+        expected (+ (Math/log (* (double trials) (- 1.0 prob))) (* (dec trials) (Math/log prob)))]
+    (is (< (abs (- expected (p/binomial-log-pmf (dec trials) trials prob))) 1e-10))))
