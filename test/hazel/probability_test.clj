@@ -225,3 +225,23 @@
   (let [trials 1000000000000 prob (- 1.0 1e-12)
         expected (+ (Math/log (* (double trials) (- 1.0 prob))) (* (dec trials) (Math/log prob)))]
     (is (< (abs (- expected (p/binomial-log-pmf (dec trials) trials prob))) 1e-10))))
+
+(deftest large-poisson-modal-log-probability-retains-finite-normalization
+  (doseq [k [1000000000000 1000000000000000 Long/MAX_VALUE]]
+    (let [mean (double k)
+          expected (- (* -0.5 (+ (Math/log (* 2.0 Math/PI)) (Math/log mean)))
+                      (/ 1.0 (* 12.0 mean)))
+          actual (p/poisson-log-pmf k mean)]
+      (is (Double/isFinite actual))
+      (is (< (abs (- expected actual)) 1e-10))
+      (is (pos? (p/poisson-pmf k mean)))))
+  (let [k 1000000100000 mean 1e12
+        delta (/ (- (double k) mean) mean)
+        ;; For this short gap the independent Taylor expansion of
+        ;; (1+t)log(1+t)-t preserves the deviance to <1e-15.
+        deviance (* mean (+ (* 0.5 delta delta)
+                            (/ (- (* delta delta delta)) 6.0)
+                            (/ (* delta delta delta delta) 12.0)))
+        expected (- (* -0.5 (+ (Math/log (* 2.0 Math/PI)) (Math/log (double k))))
+                    (/ 1.0 (* 12.0 k)) deviance)]
+    (is (< (abs (- expected (p/poisson-log-pmf k mean))) 1e-9))))
