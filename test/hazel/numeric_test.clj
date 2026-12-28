@@ -290,3 +290,17 @@
       (is (= expected (:log-normalizer (n/log-normalize [0.0 tail]))))))
   (is (= (Math/log 2.0) (n/log-sum-exp [0.0 0.0])))
   (is (= 0.0 (n/log-sum-exp [0.0 ##-Inf]))))
+
+
+(deftest nonnegative-contract-rejects-exact-negative-values-before-rounding
+  (let [tiny-decimal (bigdec "1e-400")
+        tiny-rational (/ 1N (reduce *' 1N (repeat 400 10N)))]
+    (doseq [tiny [tiny-decimal tiny-rational]]
+      (is (zero? (double tiny)))
+      (is (neg? (- tiny)))
+      (is (thrown? clojure.lang.ExceptionInfo (n/nonnegative! :weight (- tiny))))
+      (is (thrown? clojure.lang.ExceptionInfo (n/probability-vector! [1 (- tiny)])))
+      (is (thrown? clojure.lang.ExceptionInfo (n/normalize [1 (- tiny)])))
+      (is (= 0.0 (n/nonnegative! :weight tiny)))))
+  (is (zero? (n/nonnegative! :weight -0.0)))
+  (is (= [1.0 0.0] (n/probability-vector! [1.0 0.0]))))
