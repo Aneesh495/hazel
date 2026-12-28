@@ -245,3 +245,24 @@
         expected (- (* -0.5 (+ (Math/log (* 2.0 Math/PI)) (Math/log (double k))))
                     (/ 1.0 (* 12.0 k)) deviance)]
     (is (< (abs (- expected (p/poisson-log-pmf k mean))) 1e-9))))
+
+
+(deftest large-balanced-binomial-retains-modal-probability
+  ;; Independent central-binomial Stirling expansion, with omitted
+  ;; O(n^-3) term far below the tested binary64 error at these sizes.
+  (doseq [trials [1000000000000 1000000000000000 (dec Long/MAX_VALUE)]]
+    (let [mode (quot trials 2)
+          expected (- (* -0.5 (Math/log (* Math/PI (/ (double trials) 2.0))))
+                      (/ 1.0 (* 4.0 (double trials))))
+          actual (p/binomial-log-pmf mode trials 0.5)]
+      (is (Double/isFinite actual))
+      (is (< (abs (- actual expected)) 1e-10))
+      (is (pos? (p/binomial-pmf mode trials 0.5)))))
+  (let [trials 1000000000000 mode (quot trials 2)
+        offset 1000
+        expected (+ (- (* -0.5 (Math/log (* Math/PI (/ trials 2.0))))
+                       (/ 1.0 (* 4.0 trials)))
+                    (n/sum (for [j (range 1 (inc offset))]
+                             (Math/log1p (/ (- 1 (* 2 j)) (double (+ mode j)))))))]
+    (is (< (abs (- expected (p/binomial-log-pmf (+ mode offset) trials 0.5))) 1e-10))
+    (is (< (abs (- expected (p/binomial-log-pmf (- mode offset) trials 0.5))) 1e-10))))
