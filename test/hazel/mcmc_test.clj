@@ -5,6 +5,7 @@
             [hazel.inference.mcmc :as mcmc]
             [hazel.inference.particle :as particle]
             [hazel.inference.diagnostics :as diagnostics]
+            [hazel.math.numeric :as n]
             [hazel.random-test :as sample]
             [hazel.simulation.random :as random]))
 
@@ -40,3 +41,48 @@
         (is (= :complete (:status r)))
         (is (= 1 @calls))
         (is (zero? (:accepted r)))))))
+
+
+(defn- prior-ess [xs]
+  (let [size (count xs)
+        pairs (map (fn [k] (+ (diagnostics/autocorrelation xs k)
+                             (diagnostics/autocorrelation xs (inc k))))
+                   (range 0 (dec size) 2))
+        monotone (rest (reductions min ##Inf (take-while pos? pairs)))
+        tau (max 1.0 (- (* 2.0 (n/sum monotone)) 1.0))]
+    (max 1.0 (min (double size) (/ size tau)))))
+
+(deftest shared-ess-centering-preserves-diagnostic
+  (doseq [size [4 5 7 16 31 64 127 256]
+          kind (range 4)]
+    (let [xs (case kind
+               0 (vec (range size))
+               1 (mapv #(Math/sin (/ (double %) 12.0)) (range size))
+               2 (vec (repeat size 2.5))
+               3 (sample/samples random/normal (inc size) size))]
+      (is (= (Double/doubleToLongBits (prior-ess xs))
+             (Double/doubleToLongBits (diagnostics/ess xs)))))))
+
+(deftest shared-ess-centering-reduces-native-work
+  (let [xs (mapv double (range 256))
+        calls (atom 0)
+        original diagnostics/mean
+        measured (fn [f]
+                   (reset! calls 0)
+                   (let [start (System/nanoTime)
+                         value (with-redefs [diagnostics/mean (fn [v] (swap! calls inc) (original v))]
+                                 (f xs))]
+                     {:value value :calls @calls :ms (/ (- (System/nanoTime) start) 1e6)}))
+        runs (mapv (fn [i]
+                     (if (even? i)
+                       [(measured prior-ess) (measured diagnostics/ess)]
+                       (let [fast (measured diagnostics/ess) old (measured prior-ess)] [old fast])))
+                   (range 3))]
+    (doseq [[old fast] runs]
+      (is (= (:value old) (:value fast)))
+      (is (> (:calls old) 1))
+      (is (= 1 (:calls fast))))
+    (println "ESS native paired trend:"
+             (:calls (ffirst runs)) "->" (:calls (second (first runs))) "mean evaluations;"
+             (nth (sort (map (comp :ms first) runs)) 1) "->"
+             (nth (sort (map (comp :ms second) runs)) 1) "ms")))
