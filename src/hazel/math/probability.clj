@@ -33,12 +33,37 @@
 
 (defn log-factorial [k]
   (n/natural! :count k)
-  (log-gamma (inc k)))
+  (log-gamma (inc' k)))
+
+(defn- poisson-near-mode-log-pmf [k mean]
+  ;; Stable deviance d(k, mean) = k*log(k/mean)+mean-k. In the
+  ;; near-modal region the atanh series avoids subtracting equal large
+  ;; log-gamma terms. Stirling's first two corrections are sufficient
+  ;; at the cutoff of 1024.
+  (let [k (double k)
+        delta (- k mean)
+        v (/ delta (+ k mean))
+        square (* v v)
+        deviance (loop [j 1 sum (* delta v) term (* 2.0 k v)]
+                   (let [next-term (* term square)
+                         next-sum (+ sum (/ next-term (+ (* 2.0 j) 1.0)))]
+                     (if (or (= next-sum sum) (>= j 100))
+                       next-sum
+                       (recur (inc j) next-sum next-term))))
+        inv (/ 1.0 k)
+        correction (- (/ inv 12.0) (/ (* inv inv inv) 360.0))]
+    (- (* -0.5 (+ (Math/log (* 2.0 Math/PI)) (Math/log k)))
+       correction deviance)))
 
 (defn poisson-log-pmf [k mean]
   (n/natural! :count k)
-  (let [mean (n/nonnegative! :mean mean)]
+  (let [mean (n/nonnegative! :mean mean)
+        kd (double k)
+        total (+ kd mean)]
     (cond (zero? mean) (if (zero? k) 0.0 ##-Inf)
+          (and (>= k 1024) (Double/isFinite total)
+               (< (abs (- kd mean)) (* 0.1 total)))
+          (poisson-near-mode-log-pmf k mean)
           :else (- (* k (Math/log mean)) mean (log-factorial k)))))
 
 (defn poisson-pmf [k mean] (Math/exp (poisson-log-pmf k mean)))
