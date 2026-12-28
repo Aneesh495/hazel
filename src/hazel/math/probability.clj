@@ -77,14 +77,45 @@
                   (range 1 (inc m))))
       (- (log-factorial trials) (log-factorial k) (log-factorial (- trials k))))))
 
+(defn- near-binomial-deviance [x mean]
+  ;; The same atanh expansion as the near-mode Poisson expression:
+  ;; x*log(x/mean)+mean-x without subtracting two large close terms.
+  (let [delta (- x mean)
+        v (/ delta (+ x mean))
+        square (* v v)]
+    (loop [j 1 sum (* delta v) term (* 2.0 x v)]
+      (let [next-term (* term square)
+            next-sum (+ sum (/ next-term (+ (* 2.0 j) 1.0)))]
+        (if (or (= next-sum sum) (>= j 100))
+          next-sum
+          (recur (inc j) next-sum next-term))))))
+
+(defn- stirling-correction [x]
+  (let [inv (/ 1.0 x)]
+    (- (/ inv 12.0) (/ (* inv inv inv) 360.0))))
+
+(defn- near-binomial-log-pmf [k n p]
+  (let [left (double k) right (double (- n k)) nd (double n)
+        mean (* nd p) complement (* nd (- 1.0 p))]
+    (when (and (>= left 1024.0) (>= right 1024.0)
+               (< (abs (- left mean)) (* 0.1 (+ left mean)))
+               (< (abs (- right complement)) (* 0.1 (+ right complement))))
+      (- (+ (* -0.5 (+ (Math/log (* 2.0 Math/PI))
+                       (Math/log left) (Math/log (/ right nd))))
+            (stirling-correction nd))
+         (stirling-correction left) (stirling-correction right)
+         (near-binomial-deviance left mean)
+         (near-binomial-deviance right complement)))))
+
 (defn binomial-log-pmf [k trials probability]
   (n/natural! :trials trials) (n/natural! :count k)
   (let [p (n/clamp-probability probability)]
     (cond (> k trials) ##-Inf
           (zero? p) (if (zero? k) 0.0 ##-Inf)
           (= p 1.0) (if (= k trials) 0.0 ##-Inf)
-          :else (+ (log-binomial-coefficient trials k)
-                   (* k (Math/log p)) (* (- trials k) (Math/log1p (- p)))))))
+          :else (or (near-binomial-log-pmf k trials p)
+                    (+ (log-binomial-coefficient trials k)
+                       (* k (Math/log p)) (* (- trials k) (Math/log1p (- p))))))))
 
 (defn binomial-pmf [k trials probability]
   (Math/exp (binomial-log-pmf k trials probability)))
