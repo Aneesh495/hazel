@@ -17,7 +17,9 @@
 
 (defn nonnegative! [label x]
   (let [v (finite! label x)]
-    (when (neg? v) (fail "Expected nonnegative number" {:field label :value x}))
+    ;; An exact negative decimal or ratio can round to signed zero.
+    ;; Check the input's sign before discarding its exact information.
+    (when (neg? x) (fail "Expected nonnegative number" {:field label :value x}))
     v))
 
 (defn positive! [label x]
