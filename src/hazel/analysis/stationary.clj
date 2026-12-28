@@ -47,9 +47,21 @@
 (defn entropy-production
   "Stationary entropy production. Returns :irreversible for one-way positive flux."
   [q pi]
-  (let [terms (for [[i row] (map-indexed vector (:rows q)) [j rate] row
-                    :let [forward (* (pi i) rate) reverse (* (pi j) (g/rate q j i))]
-                    :when (pos? forward)]
-                (if (zero? reverse) :irreversible (* forward (Math/log (/ forward reverse)))))]
+  ;; Sum each unordered edge pair once. The equivalent nonnegative
+  ;; (hi-lo) * log(hi/lo) avoids cancellation of opposed directed terms.
+  (let [pairs (set (for [[i row] (map-indexed vector (:rows q)) [j _] row
+                         :when (not= i j)] [(min i j) (max i j)]))
+        terms (for [[i j] (sort pairs)
+                    :let [forward (* (pi i) (g/rate q i j))
+                          reverse (* (pi j) (g/rate q j i))
+                          hi (double (max forward reverse))
+                          lo (double (min forward reverse))]
+                    :when (pos? hi)]
+                (if (zero? lo) :irreversible
+                    (let [delta (- hi lo) relative (/ delta lo)
+                          logarithm (if (<= relative 0.5)
+                                      (Math/log1p relative)
+                                      (- (Math/log hi) (Math/log lo)))]
+                      (* delta logarithm))))]
     (if (some #{:irreversible} terms) {:status :irreversible :value nil}
         {:status :finite :value (n/sum terms)})))
