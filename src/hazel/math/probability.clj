@@ -43,13 +43,22 @@
 
 (defn poisson-pmf [k mean] (Math/exp (poisson-log-pmf k mean)))
 
+(defn- log-binomial-coefficient [trials k]
+  ;; For small selected or excluded counts, the difference of three
+  ;; enormous log-factorials loses the whole log coefficient.
+  (let [m (min k (- trials k))]
+    (if (<= m 1024)
+      (n/sum (map (fn [i] (Math/log (/ (double (+ (- trials m) i)) (double i))))
+                  (range 1 (inc m))))
+      (- (log-factorial trials) (log-factorial k) (log-factorial (- trials k))))))
+
 (defn binomial-log-pmf [k trials probability]
   (n/natural! :trials trials) (n/natural! :count k)
   (let [p (n/clamp-probability probability)]
     (cond (> k trials) ##-Inf
           (zero? p) (if (zero? k) 0.0 ##-Inf)
           (= p 1.0) (if (= k trials) 0.0 ##-Inf)
-          :else (+ (- (log-factorial trials) (log-factorial k) (log-factorial (- trials k)))
+          :else (+ (log-binomial-coefficient trials k)
                    (* k (Math/log p)) (* (- trials k) (Math/log1p (- p)))))))
 
 (defn binomial-pmf [k trials probability]
