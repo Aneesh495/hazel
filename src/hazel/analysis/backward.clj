@@ -18,9 +18,14 @@
    (when (> (:size q) max-size)
      (n/fail "Backward dense solve exceeds size budget" {:size (:size q) :limit max-size}))
    (let [targets (fp/target-indexes q predicate)
-         ;; A target is absorbing for first passage, even if the original\n         ;; CTMC leaves it later. Graph reachability gives an exact qualitative\n         ;; distinction between probability one and merely near one.\n         reverse (graph/reverse-graph (adjacency (g/absorb q targets)))
+         ;; A target is absorbing for first passage, even if the original
+         ;; CTMC leaves it later. Graph reachability gives an exact qualitative
+         ;; distinction between probability one and merely near one.
+         reverse (graph/reverse-graph (adjacency (g/absorb q targets)))
          can-hit (reduce into #{} (map #(graph/reachable reverse %) targets))
-         unknown (vec (sort (remove targets can-hit)))\n         cannot-hit (remove can-hit (range (:size q)))\n         can-fail (reduce into #{} (map #(graph/reachable reverse %) cannot-hit))
+         unknown (vec (sort (remove targets can-hit)))
+         cannot-hit (remove can-hit (range (:size q)))
+         can-fail (reduce into #{} (map #(graph/reachable reverse %) cannot-hit))
          ;; States unable to reach the target are failure boundaries, including
          ;; escape and closed non-target classes. Removing them avoids a singular
          ;; all-state system without pretending their hit probability is one.
@@ -38,6 +43,7 @@
                              (reduce #(assoc %1 %2 0.0) (vec (repeat (:size q) nil)) targets)
                              (map vector unknown weighted-times))]
      {:hit-probabilities h :conditional-mean-times conditional
-      :mean-times (mapv (fn [i value] (when-not (can-fail i) value))\n                        (range (:size q)) conditional)
+      :mean-times (mapv (fn [i value] (when-not (can-fail i) value))
+                        (range (:size q)) conditional)
       :targets targets :unknown-count (count unknown)
       :equation-residual (if (empty? unknown) 0.0 (n/distance (l/matvec a solution) b))})))
