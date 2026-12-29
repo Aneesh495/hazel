@@ -195,7 +195,19 @@
                            (let [v (/ 1.0 w) v2 (* v v) d (+ 1.0 v2)]
                              [(/ (+ 0.5 (* p v2)) d)
                               (/ (Math/sqrt (+ 0.25 (* p (- 1.0 p) v2))) d)]))]
-     [(max 0.0 (- center radius)) (min 1.0 (+ center radius))])))
+     ;; At deterministic sample endpoints the two rounded terms can cancel
+     ;; the entire positive bound or leave an upper bound strictly below one.
+     ;; Evaluate the simplified expression in the already scaled coordinate.
+     (cond
+       (zero? successes)
+       [0.0 (if (<= w 1.0)
+              (let [w2 (* w w)] (/ w2 (+ 1.0 w2)))
+              (let [v (/ 1.0 w)] (/ 1.0 (+ 1.0 (* v v)))))]
+       (= successes trials)
+       [(if (<= w 1.0)
+          (/ 1.0 (+ 1.0 (* w w)))
+          (let [v (/ 1.0 w) v2 (* v v)] (/ v2 (+ 1.0 v2)))) 1.0]
+       :else [(max 0.0 (- center radius)) (min 1.0 (+ center radius))]))))
 
 (defn permutation-inversion-tail
   "Exact upper tail for inversions of a uniform permutation of distinct labels.

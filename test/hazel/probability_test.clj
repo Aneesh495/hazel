@@ -98,7 +98,17 @@
 
 (deftest wilson-interval-large-finite-z-retains-bounded-endpoints
   (doseq [n [1 10 100] k (range (inc n)) z [1e155 1e200 Double/MAX_VALUE]]
-    (is (= [0.0 1.0] (p/wilson-interval k n z))))
+    (let [[lo hi] (p/wilson-interval k n z)]
+      (if (= k n)
+        ;; Independent decimal evaluation of n/(n+z²). The positive lower
+        ;; endpoint can be representable even when z² overflows binary64.
+        (let [nd (bigdec n)
+              zd (java.math.BigDecimal. (double z))
+              expected (.doubleValue (.divide nd (.add nd (.multiply zd zd))
+                                              java.math.MathContext/DECIMAL128))]
+          (is (<= (abs (- lo expected)) (* 4.0 (Math/ulp expected))))
+          (is (= 1.0 hi)))
+        (is (= [0.0 1.0] [lo hi])))))
   ;; Independent ordinary-scale direct formula; compare both branches.
   (doseq [n [1 5 10 100] k (range (inc n)) z [0.01 0.5 1.96 3.0 10.0]]
     (let [phat (/ k (double n)) z2 (* z z) d (+ 1 (/ z2 n))
@@ -266,3 +276,16 @@
                              (Math/log1p (/ (- 1 (* 2 j)) (double (+ mode j)))))))]
     (is (< (abs (- expected (p/binomial-log-pmf (+ mode offset) trials 0.5))) 1e-10))
     (is (< (abs (- expected (p/binomial-log-pmf (- mode offset) trials 0.5))) 1e-10))))
+
+(deftest wilson-degenerate-counts-have-exact-probability-endpoints
+  (doseq [trials [1 5 10 13 25 100]
+          z [1.959963984540054 1.0e-100 1.0e100]]
+    (let [[lo-zero hi-zero] (p/wilson-interval 0 trials z)
+          [lo-full hi-full] (p/wilson-interval trials trials z)]
+      (is (= 0.0 lo-zero))
+      (is (= 1.0 hi-full))
+      (is (<= 0.0 hi-zero 1.0))
+      (is (<= 0.0 lo-full 1.0))
+      (is (<= (abs (- (+ hi-zero lo-full) 1.0)) 1.0e-15))))
+  (is (pos? (second (p/wilson-interval 0 1 1.0e-100))))
+  (is (pos? (first (p/wilson-interval 1 1 1.0e100)))))
