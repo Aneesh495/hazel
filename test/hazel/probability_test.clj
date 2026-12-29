@@ -97,18 +97,25 @@
   (is (thrown? clojure.lang.ExceptionInfo (p/fixed-cardinality-subset-moments 0 0 0 0 0))))
 
 (deftest wilson-interval-large-finite-z-retains-bounded-endpoints
-  (doseq [n [1 10 100] k (range (inc n)) z [1e155 1e200 Double/MAX_VALUE]]
-    (let [[lo hi] (p/wilson-interval k n z)]
-      (if (= k n)
-        ;; Independent decimal evaluation of n/(n+z²). The positive lower
-        ;; endpoint can be representable even when z² overflows binary64.
-        (let [nd (bigdec n)
-              zd (java.math.BigDecimal. (double z))
-              expected (.doubleValue (.divide nd (.add nd (.multiply zd zd))
-                                              java.math.MathContext/DECIMAL128))]
-          (is (<= (abs (- lo expected)) (* 4.0 (Math/ulp expected))))
-          (is (= 1.0 hi)))
-        (is (= [0.0 1.0] [lo hi])))))
+  ;; Independent high-precision rationalized lower root. In particular,
+  ;; interior successes have positive representable lower limits even
+  ;; when z² itself overflows binary64.
+  (doseq [n [1 10 100] k (range (inc n)) z [1e155 1e160 1e200 Double/MAX_VALUE]]
+    (let [mc java.math.MathContext/DECIMAL128
+          nd (bigdec n) kd (bigdec k)
+          zd (java.math.BigDecimal. (double z))
+          w2 (.divide (.multiply zd zd) nd mc)
+          phat (.divide kd nd mc)
+          qhat (.divide (bigdec (- n k)) nd mc)
+          a (.add phat (.multiply w2 0.5M) mc)
+          b (.sqrt (.multiply w2 (.add (.multiply phat qhat mc)
+                                        (.multiply w2 0.25M) mc) mc) mc)
+          expected (if (zero? k) 0.0
+                       (.doubleValue (.divide (.multiply phat phat mc) (.add a b mc) mc)))
+          [lo hi] (p/wilson-interval k n z)]
+      (is (<= (abs (- lo expected)) (* 4.0 (Math/ulp expected)))
+          (str "lower root n=" n " k=" k " z=" z " expected=" expected " got=" lo))
+      (is (= 1.0 hi))))
   ;; Independent ordinary-scale direct formula; compare both branches.
   (doseq [n [1 5 10 100] k (range (inc n)) z [0.01 0.5 1.96 3.0 10.0]]
     (let [phat (/ k (double n)) z2 (* z z) d (+ 1 (/ z2 n))
