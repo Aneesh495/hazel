@@ -27,7 +27,9 @@
      (when-not (< lo hi) (n/fail "Optimizer bounds must have nonzero width" {})))
    (when-not (= (mapv double initial) (mapv double (project initial bounds)))
      (n/fail "Initial point outside optimizer bounds" {}))
-   (n/natural! :max-iterations max-iterations) (n/positive! :gradient-tolerance gradient-tolerance)
+   (n/natural! :max-iterations max-iterations)
+   (n/natural! :max-backtracks max-backtracks)
+   (n/positive! :gradient-tolerance gradient-tolerance)
    (let [size (count initial) eye (l/identity size)]
      (loop [x (mapv double initial) current (evaluate f initial) inverse eye iteration 0 history []]
        (let [gradient (:gradient current) pg (projected-gradient x gradient bounds)
