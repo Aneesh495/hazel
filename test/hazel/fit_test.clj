@@ -23,3 +23,20 @@
     (is (= :converged (:status r)))
     (is (n/close? 3.5 (get (:parameters r) :birth) 1e-5 1e-6))
     (is (apply >= (map :value (:history r))))))
+
+(deftest optimizer-validates-backtracking-budget-before-objective
+  ;; A stationary objective lets old code return instead of hanging on
+  ;; a bad budget, so these are bounded contract controls.
+  (doseq [budget [-1 1/2 ##NaN 9223372036854775808N]]
+    (let [calls (atom 0)
+          f (fn [_] (swap! calls inc) {:value 0.0 :gradient [0.0]})]
+      (is (thrown? clojure.lang.ExceptionInfo
+                   (opt/minimize f [0] [[-2 2]] {:max-backtracks budget})))
+      (is (zero? @calls))))
+  (let [f (fn [[x]] {:value (* 0.5 (- x 1) (- x 1))
+                     :gradient [(- x 1)]})]
+    (is (= :line-search-failed
+           (:status (opt/minimize f [0] [[-2 2]] {:max-backtracks 0}))))
+    (let [r (opt/minimize f [0] [[-2 2]] {:max-backtracks 1})]
+      (is (= :converged (:status r)))
+      (is (= [1.0] (:point r))))))
