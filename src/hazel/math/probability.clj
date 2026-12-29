@@ -185,29 +185,26 @@
    (when (or (zero? trials) (> successes trials))
      (n/fail "Invalid binomial observations" {:successes successes :trials trials}))
    (let [p (/ successes (double trials))
+         q (/ (- trials successes) (double trials))
          w (/ z (Math/sqrt (double trials)))
-         ;; Normalize by z/sqrt(n), and by its reciprocal when large.
-         ;; This avoids both an overflowing z^2 and infinity/infinity.
-         [center radius] (if (<= w 1.0)
-                           (let [w2 (* w w) d (+ 1.0 w2)]
-                             [(/ (+ p (* 0.5 w2)) d)
-                              (/ (* w (Math/sqrt (+ (* p (- 1.0 p)) (* 0.25 w2)))) d)])
-                           (let [v (/ 1.0 w) v2 (* v v) d (+ 1.0 v2)]
-                             [(/ (+ 0.5 (* p v2)) d)
-                              (/ (Math/sqrt (+ 0.25 (* p (- 1.0 p) v2))) d)]))]
-     ;; At deterministic sample endpoints the two rounded terms can cancel
-     ;; the entire positive bound or leave an upper bound strictly below one.
-     ;; Evaluate the simplified expression in the already scaled coordinate.
-     (cond
-       (zero? successes)
-       [0.0 (if (<= w 1.0)
-              (let [w2 (* w w)] (/ w2 (+ 1.0 w2)))
-              (let [v (/ 1.0 w)] (/ 1.0 (+ 1.0 (* v v)))))]
-       (= successes trials)
-       [(if (<= w 1.0)
-          (/ 1.0 (+ 1.0 (* w w)))
-          (let [v (/ 1.0 w) v2 (* v v)] (/ v2 (+ 1.0 v2)))) 1.0]
-       :else [(max 0.0 (- center radius)) (min 1.0 (+ center radius))]))))
+         ;; The lower root center-radius loses all significant digits for
+         ;; very wide intervals. Rationalizing gives p²/(a+b), where
+         ;; a=p+w²/2 and b=w*sqrt(pq+w²/4). For w>1 divide a,b by w²
+         ;; and square p/w directly, keeping representable subnormal tails.
+         [lower upper] (if (<= w 1.0)
+                         (let [w2 (* w w)
+                               a (+ p (* 0.5 w2))
+                               b (* w (Math/sqrt (+ (* p q) (* 0.25 w2))))
+                               plus (+ a b)]
+                           [(if (zero? successes) 0.0 (/ (* p p) plus))
+                            (/ plus (+ 1.0 w2))])
+                         (let [v (/ 1.0 w) v2 (* v v)
+                               plus (+ 0.5 (* p v2)
+                                       (Math/sqrt (+ 0.25 (* p q v2))))
+                               pv (* p v)]
+                           [(/ (* pv pv) plus) (/ plus (+ 1.0 v2))]))]
+     [(max 0.0 lower)
+      (if (= successes trials) 1.0 (min 1.0 upper))])))
 
 (defn permutation-inversion-tail
   "Exact upper tail for inversions of a uniform permutation of distinct labels.
