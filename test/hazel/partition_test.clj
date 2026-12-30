@@ -41,3 +41,28 @@
     (is (= 282429536481N (reduce +' hard))))
   (is (thrown? clojure.lang.ExceptionInfo (p/bounded-digit-counts [9])))
   (is (thrown? clojure.lang.ExceptionInfo (p/bounded-digit-counts [-1]))))
+
+(deftest partition-structural-zeros-avoid-impossible-coefficient-updates
+  ;; Independent dense DP traverses every cell, even impossible counts.
+  (letfn [(dense [n family]
+            (let [z (vec (repeat (inc n) 0N))
+                  initial (assoc-in (vec (repeat (inc n) z)) [0 0] 1N)]
+              (nth (reduce (fn [table k]
+                             (reduce (fn [acc weight]
+                                       (reduce (fn [a parts]
+                                                 (update-in a [weight parts] +' (get-in a [(- weight k) (dec parts)])))
+                                               acc (range 1 (inc n))))
+                                     table (if (= family :odd) (range k (inc n)) (range n (dec k) -1))))
+                           initial (if (= family :odd) (range 1 (inc n) 2) (range 1 (inc n))))
+                   n)))]
+    (doseq [[family bound] [[:odd 22880] [:distinct 16939]]]
+      (let [calls (atom 0)
+            original update-in
+            actual (with-redefs [clojure.core/update-in (fn [& args]
+                                                         (swap! calls inc)
+                                                         (apply original args))]
+                     (p/length-counts 64 family))]
+        (is (= (dense 64 family) actual))
+        (is (= bound @calls))
+        (is (= (if (= family :odd) 64 10)
+               (last (keep-indexed #(when (pos? %2) %1) actual))))))))
