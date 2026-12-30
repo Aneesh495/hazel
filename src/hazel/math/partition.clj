@@ -9,14 +9,23 @@
   (when-not (and (integer? n) (<= 0 n 128) (#{:odd :distinct} family))
     (throw (ex-info "Invalid bounded partition family or weight" {:weight n :family family})))
   (let [z (vec (repeat (inc n) 0N))
-        initial (assoc-in (vec (repeat (inc n) z)) [0 0] 1N)]
+        initial (assoc-in (vec (repeat (inc n) z)) [0 0] 1N)
+        ;; Distinct p positive parts weigh at least p(p+1)/2.
+        distinct-limits (mapv (fn [w] (loop [p 0]
+                                        (if (<= (* (inc p) (+ p 2)) (* 2 w))
+                                          (recur (inc p)) p))) (range (inc n)))
+        parts-for (fn [w]
+                    (if (= family :odd)
+                      ;; Odd parts have total parity equal to their count.
+                      (range (if (odd? w) 1 2) (inc w) 2)
+                      (range 1 (inc (nth distinct-limits w)))))]
     (nth
      (reduce
       (fn [table k]
         (reduce (fn [acc weight]
                   (reduce (fn [a parts]
                             (update-in a [weight parts] +' (get-in a [(- weight k) (dec parts)])))
-                          acc (range 1 (inc n))))
+                          acc (parts-for weight)))
                 table
                 (if (= family :odd) (range k (inc n)) (range n (dec k) -1))))
       initial
