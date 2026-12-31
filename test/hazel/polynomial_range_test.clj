@@ -1,6 +1,7 @@
 (ns hazel.polynomial-range-test
   (:require [clojure.test :refer [deftest is]]
-            [hazel.math.polynomial :as p]))
+            [hazel.math.polynomial :as p]
+            [hazel.math.probability :as probability]))
 
 (deftest sparse-exact-unit-range
   (is (= {:bernstein [0N 1/2 0N] :bounds [0N 1/2]}
@@ -168,3 +169,32 @@
     (is (= 0 (:degree (p/finite-sample-newton [2/3]))))
     (is (thrown? clojure.lang.ExceptionInfo (p/finite-sample-newton [])))
     (is (thrown? clojure.lang.ExceptionInfo (p/finite-sample-newton [1.0])))))
+
+
+(deftest bernstein-ratio-recurrence-preserves-exact-coefficients
+  (letfn [(literal [poly degree]
+            (mapv (fn [k]
+                    (reduce +' 0N
+                            (for [i (range (inc k))]
+                              (*' (get poly [i] 0N)
+                                  (/ (probability/choose k i)
+                                     (probability/choose degree i))))))
+                  (range (inc degree))))]
+    (doseq [degree (range 33) seed (range 4)]
+      (let [poly (assoc (into {} (for [i (range degree)
+                                      :when (not= 0 (mod (+ i seed) 3))]
+                                  [[i] (/ (- (mod (+ (* i 7) seed) 19) 9) (inc (mod i 5)))]))
+                        [degree] (inc seed))
+            expected (literal poly degree)
+            result (p/unit-range poly)]
+        (is (= expected (:bernstein result)))
+        (is (= [(apply min expected) (apply max expected)] (:bounds result)))))
+    (let [poly (into {} (for [i (range 33)] [[i] (inc i)]))
+          expected (literal poly 32)
+          original probability/choose
+          calls (atom 0)
+          result (with-redefs [probability/choose (fn [& args] (swap! calls inc) (apply original args))]
+                   (p/unit-range poly))]
+      (is (= expected (:bernstein result)))
+      (is (zero? @calls) (str "repeated binomial calculations: " @calls))
+      (println "degree-32 Bernstein choose calls:" @calls))))

@@ -125,12 +125,18 @@
     (n/fail "Expected bounded sparse univariate rational polynomial" {}))
   (let [degree (reduce max 0 (map first (keys p)))
         coefficients (mapv #(get p [%] 0N) (range (inc degree)))
+        ;; r_i=C(k,i)/C(degree,i), r_0=1. The next ratio is
+        ;; r_i*(k-i)/(degree-i), with positive denominator for i<k.
+        ;; Exact rational arithmetic avoids repeated binomial products.
         bernstein (mapv (fn [k]
-                          (reduce +' 0N
-                                  (for [i (range (inc k))]
-                                    (*' (coefficients i)
-                                        (/ (probability/choose k i)
-                                           (probability/choose degree i))))))
+                          (loop [i 0 ratio 1N total 0N]
+                            (let [coefficient (coefficients i)
+                                  total (if (zero? coefficient) total
+                                            (+' total (*' coefficient ratio)))]
+                              (if (= i k) total
+                                  (recur (inc i)
+                                         (*' ratio (/ (- k i) (- degree i)))
+                                         total)))))
                         (range (inc degree)))]
     {:bernstein bernstein :bounds [(apply min bernstein) (apply max bernstein)]}))
 

@@ -1,0 +1,5 @@
+# Exact Bernstein coefficient ratio recurrence
+
+For a univariate polynomial of degree n with power-basis coefficients a_i, its kth Bernstein coefficient on the unit interval is b_k = sum(i=0..k) a_i C(k,i)/C(n,i). Define r_i = C(k,i)/C(n,i), with r_0=1. The cancellation identity r_(i+1) = r_i (k-i)/(n-i) follows directly from the binomial product ratios. For i<k<=n the denominator is positive. The final coefficient requires no successor ratio, including n=0.
+
+This computes the same exact rational coefficients and the same Bernstein convex-hull bounds in O(n^2) rational updates without recomputing binomial products for each summand. Zero power coefficients skip the multiply/add while the ratio progression is retained. The independent direct binomial reference verifies 132 dense/sparse signed rational inputs across degrees 0..32. On the full degree-32 case the original implementation invoked choose 1,122 times in the native test; the recurrence invokes it zero times. The calculation remains bounded at degree 32. This is a count of eliminated combinatorial calls, not a timing or general inference speed claim.
